@@ -110,6 +110,19 @@ class ProjectService:
         """Get an initiative by ID."""
         return self.initiative_repo.get_by_id(initiative_id)
 
+    def update_initiative(
+        self,
+        initiative: Initiative,
+        name: str | None,
+        description: str | None,
+    ) -> Initiative:
+        """Update initiative name and/or description."""
+        if name is not None:
+            initiative.name = name
+        if description is not None:
+            initiative.description = description
+        return self.initiative_repo.update(initiative)
+
     def complete_project(self, project: Project, summary: str) -> Project:
         """Mark a project as complete.
 

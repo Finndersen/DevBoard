@@ -61,7 +61,16 @@ from .oauth import (
     OAuthCallbackQueryParams,
     OAuthCallbackResponse,
 )
-from .project import InitiativeCreate, InitiativeResponse, ProjectBase, ProjectCreate, ProjectResponse, ProjectUpdate
+from .project import (
+    InitiativeComplete,
+    InitiativeCreate,
+    InitiativeResponse,
+    InitiativeUpdate,
+    ProjectBase,
+    ProjectCreate,
+    ProjectResponse,
+    ProjectUpdate,
+)
 from .prompt_action import PromptActionRequest
 from .task import (
     CheckoutToMainResponse,
@@ -145,8 +154,10 @@ __all__ = [
     "UpdateAgentModelRequest",
     "UpdateConversationModelRequest",
     # Project
+    "InitiativeComplete",
     "InitiativeCreate",
     "InitiativeResponse",
+    "InitiativeUpdate",
     "ProjectBase",
     "ProjectCreate",
     "ProjectResponse",

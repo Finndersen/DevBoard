@@ -1,6 +1,7 @@
 /**
  * Design system utilities and standardized styles
  */
+import type { TaskStatus } from '../lib/api'
 
 // Color palette
 export const colors = {
@@ -34,7 +35,9 @@ export const textColors = {
 export const borderColors = {
   default: 'border-gray-200 dark:border-white/[0.08]',
   input: 'border-gray-300 dark:border-gray-600',
-  focus: 'border-blue-500'
+  focus: 'border-blue-500',
+  // Left-border accent used for selected list items
+  selectionLeft: 'border-l-blue-500',
 }
 
 // Focus states
@@ -115,4 +118,27 @@ export const initiativeColors = {
 export const selectionColors = {
   rowBg: 'bg-blue-50 dark:bg-blue-900/30',
   rowBorder: 'border-l-2 border-l-blue-500',
+}
+
+export const taskStatusColors: Record<TaskStatus, { border: string; text: string }> = {
+  planning: {
+    border: 'border-l-gray-400 dark:border-l-gray-500',
+    text: 'text-gray-500 dark:text-gray-400',
+  },
+  implementing: {
+    border: 'border-l-blue-500',
+    text: 'text-blue-600 dark:text-blue-400',
+  },
+  pr_open: {
+    border: 'border-l-amber-500',
+    text: 'text-amber-600 dark:text-amber-400',
+  },
+  merged: {
+    border: 'border-l-green-500',
+    text: 'text-green-600 dark:text-green-400',
+  },
+  complete: {
+    border: 'border-l-green-600',
+    text: 'text-green-700 dark:text-green-500',
+  },
 }

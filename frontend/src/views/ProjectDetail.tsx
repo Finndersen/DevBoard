@@ -5,12 +5,13 @@ import AgentChat from '../components/chat/AgentChat'
 import ProjectConversationSelector from '../components/chat/ProjectConversationSelector'
 import CreateCodebaseModal from '../components/modals/CreateCodebaseModal'
 import ProjectEventsTab from '../components/events/ProjectEventsTab'
+import InitiativesTab from '../components/project/InitiativesTab'
 import { Button, Card, Input } from '../components/ui'
 import { MarkdownDocumentEditor } from '../components/MarkdownDocumentEditor'
 import { textColors, borderColors, layouts, loadingSpinner } from '../styles/designSystem'
 import { apiClient } from '../lib/api'
 import type { Codebase, CustomFieldDefinition } from '../lib/api'
-import { useModal, useEditableField, useProject, useProjectCodebases, useLinkCodebaseToProject, useUnlinkCodebaseFromProject, useDocument } from '../hooks'
+import { useModal, useEditableField, useProject, useProjectCodebases, useLinkCodebaseToProject, useUnlinkCodebaseFromProject, useDocument, useInitiatives } from '../hooks'
 import { useCodebases } from '../hooks/useCodebases'
 import { useViewTitle } from '../hooks/useViewTitle'
 import { useToolResultHandler } from '../hooks/useConversationEventHandlers'
@@ -46,6 +47,23 @@ function ProjectDetail({ id }: ProjectDetailProps) {
   // Fetch specification document separately - only when project is loaded with valid document ID
   const { data: specificationDoc, refetch: refetchSpecification } = useDocument(project?.specification_document_id ?? null)
 
+  // Context dropdown: null = project context, number = initiative id
+  const [selectedContextId, setSelectedContextId] = useState<number | null>(null)
+
+  // Fetch initiatives for the context dropdown (active and completed separately)
+  const { data: activeInitiatives } = useInitiatives(id!)
+  const { data: completedInitiatives } = useInitiatives(id!, { complete: true })
+
+  const selectedInitiative = useMemo(
+    () => [...(activeInitiatives ?? []), ...(completedInitiatives ?? [])].find(i => i.id === selectedContextId) ?? null,
+    [activeInitiatives, completedInitiatives, selectedContextId]
+  )
+
+  // Fetch initiative specification document when an initiative is selected
+  const { data: initiativeDoc, refetch: refetchInitiativeDoc } = useDocument(
+    selectedInitiative?.specification_document_id ?? null
+  )
+
   // Project codebases hooks
   const { data: projectCodebases, loading: codebasesLoading, refetch: refetchProjectCodebases } = useProjectCodebases(id!)
   const { data: allCodebases, refetch: refetchAllCodebases } = useCodebases()
@@ -72,13 +90,13 @@ function ProjectDetail({ id }: ProjectDetailProps) {
   // Get tab from URL query params, default to 'home'
   const getTabFromUrl = useCallback(() => {
     const params = new URLSearchParams(location.search)
-    const tab = params.get('tab') as 'home' | 'events' | 'settings'
-    return ['home', 'events', 'settings'].includes(tab) ? tab : 'home'
+    const tab = params.get('tab') as 'home' | 'initiatives' | 'events' | 'settings'
+    return ['home', 'initiatives', 'events', 'settings'].includes(tab) ? tab : 'home'
   }, [location.search])
 
-  const [activeTab, setActiveTab] = useState<'editor' | 'events' | 'settings'>(() => {
+  const [activeTab, setActiveTab] = useState<'editor' | 'initiatives' | 'events' | 'settings'>(() => {
     const tab = getTabFromUrl()
-    return tab === 'settings' ? 'settings' : tab === 'events' ? 'events' : 'editor'
+    return tab === 'settings' ? 'settings' : tab === 'events' ? 'events' : tab === 'initiatives' ? 'initiatives' : 'editor'
   })
 
   // Get UI store actions
@@ -95,6 +113,16 @@ function ProjectDetail({ id }: ProjectDetailProps) {
     }
   )
 
+  const initiativeSpecField = useEditableField(
+    initiativeDoc?.content || '',
+    async (value: string) => {
+      if (initiativeDoc) {
+        await apiClient.updateDocument(initiativeDoc.id, value)
+        await refetchInitiativeDoc()
+      }
+    }
+  )
+
   const saveDescriptionField = useCallback(
     async (value: string) => {
       await apiClient.updateProject(id!, { description: value })
@@ -106,7 +134,7 @@ function ProjectDetail({ id }: ProjectDetailProps) {
   const descriptionField = useEditableField(project?.description || '', saveDescriptionField)
 
   // Update URL when tab changes
-  const handleTabChange = (tab: 'editor' | 'events' | 'settings') => {
+  const handleTabChange = (tab: 'editor' | 'initiatives' | 'events' | 'settings') => {
     setActiveTab(tab)
     const urlTab = tab === 'editor' ? 'home' : tab
     const params = new URLSearchParams(location.search)
@@ -121,6 +149,8 @@ function ProjectDetail({ id }: ProjectDetailProps) {
       setActiveTab('settings')
     } else if (urlTab === 'events') {
       setActiveTab('events')
+    } else if (urlTab === 'initiatives') {
+      setActiveTab('initiatives')
     } else {
       setActiveTab('editor')
     }
@@ -404,6 +434,7 @@ function ProjectDetail({ id }: ProjectDetailProps) {
           <nav className="-mb-px flex space-x-8 shrink-0">
             {[
               { id: 'editor' as const, name: 'Home', icon: ChatBubbleLeftIcon },
+              { id: 'initiatives' as const, name: 'Initiatives', icon: null },
               { id: 'events' as const, name: 'Events', icon: null },
               { id: 'settings' as const, name: 'Settings', icon: null },
             ].map((tab) => (
@@ -549,13 +580,35 @@ function ProjectDetail({ id }: ProjectDetailProps) {
           }
           detailsContent={
             <Card padding="xs" className="h-full flex flex-col overflow-hidden">
-              <h3 className={`text-lg font-medium ${textColors.primary} mb-2 flex-shrink-0`}>Project Context</h3>
+              <div className="mb-2 flex-shrink-0">
+                <select
+                  value={selectedContextId === null ? '' : String(selectedContextId)}
+                  onChange={(e) => setSelectedContextId(e.target.value === '' ? null : Number(e.target.value))}
+                  className={`text-sm font-medium px-2 py-1 border ${borderColors.input} rounded-md bg-white dark:bg-white/[0.06] ${textColors.primary} focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500`}
+                >
+                  <option value="">Project Context</option>
+                  {(activeInitiatives ?? []).map(initiative => (
+                    <option key={initiative.id} value={initiative.id}>
+                      {initiative.name}
+                    </option>
+                  ))}
+                  {(completedInitiatives ?? []).length > 0 && (
+                    <optgroup label="Completed">
+                      {(completedInitiatives ?? []).map(initiative => (
+                        <option key={initiative.id} value={initiative.id}>
+                          {initiative.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
               <div className="flex-1 overflow-hidden flex flex-col">
                 <MarkdownDocumentEditor
-                  content={specificationDoc?.content}
-                  field={specificationField}
-                  placeholder="Enter project specification in Markdown format..."
-                  emptyText="No project context provided."
+                  content={selectedContextId === null ? specificationDoc?.content : initiativeDoc?.content}
+                  field={selectedContextId === null ? specificationField : initiativeSpecField}
+                  placeholder={selectedContextId === null ? "Enter project specification in Markdown format..." : "Enter initiative specification in Markdown format..."}
+                  emptyText={selectedContextId === null ? "No project context provided." : "No initiative context provided."}
                   textareaClassName="w-full font-mono text-sm"
                 />
               </div>
@@ -573,6 +626,8 @@ function ProjectDetail({ id }: ProjectDetailProps) {
           }
         />
       )}
+
+      {activeTab === 'initiatives' && <InitiativesTab projectId={project.id} />}
 
       {activeTab === 'events' && <ProjectEventsTab projectId={project.id} />}
 

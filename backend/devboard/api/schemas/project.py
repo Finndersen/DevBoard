@@ -55,6 +55,19 @@ class InitiativeCreate(BaseModel):
     description: str
 
 
+class InitiativeUpdate(BaseModel):
+    """Schema for updating an initiative."""
+
+    name: str | None = None
+    description: str | None = None
+
+
+class InitiativeComplete(BaseModel):
+    """Schema for completing an initiative."""
+
+    summary: str
+
+
 class InitiativeResponse(BaseModel):
     """Schema for initiative responses."""
 

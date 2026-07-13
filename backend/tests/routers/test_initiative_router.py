@@ -175,6 +175,81 @@ class TestInitiativeEndpoints:
         response = client.get(f"/api/projects/{project_b.id}/initiatives/{initiative.id}")
         assert response.status_code == 404
 
+    def test_update_initiative_name_and_description(self, client, db_session):
+        """PATCH updates both name and description."""
+        project = _create_project(db_session)
+        initiative = _create_initiative(db_session, project.id, name="Old Name", description="Old Desc")
+
+        response = client.patch(
+            f"/api/projects/{project.id}/initiatives/{initiative.id}",
+            json={"name": "New Name", "description": "New Desc"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "New Name"
+        assert data["description"] == "New Desc"
+        assert data["id"] == initiative.id
+
+    def test_update_initiative_partial_name_only(self, client, db_session):
+        """PATCH with only name leaves description unchanged."""
+        project = _create_project(db_session)
+        initiative = _create_initiative(db_session, project.id, name="Old Name", description="Keep Me")
+
+        response = client.patch(
+            f"/api/projects/{project.id}/initiatives/{initiative.id}",
+            json={"name": "New Name"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["name"] == "New Name"
+        assert data["description"] == "Keep Me"
+
+    def test_update_initiative_not_found_returns_404(self, client, db_session):
+        """PATCH on nonexistent initiative returns 404."""
+        project = _create_project(db_session)
+
+        response = client.patch(
+            f"/api/projects/{project.id}/initiatives/99999",
+            json={"name": "Whatever"},
+        )
+        assert response.status_code == 404
+
+    def test_update_initiative_wrong_project_returns_404(self, client, db_session):
+        """PATCH with mismatched project_id returns 404."""
+        project_a = _create_project(db_session, name="Project A")
+        project_b = _create_project(db_session, name="Project B")
+        initiative = _create_initiative(db_session, project_a.id, name="A's Initiative")
+
+        response = client.patch(
+            f"/api/projects/{project_b.id}/initiatives/{initiative.id}",
+            json={"name": "Hijack"},
+        )
+        assert response.status_code == 404
+
+    def test_complete_initiative_marks_complete(self, client, db_session):
+        """POST /complete sets complete=True and returns updated initiative."""
+        project = _create_project(db_session)
+        initiative = _create_initiative(db_session, project.id, name="Active Initiative")
+
+        response = client.post(
+            f"/api/projects/{project.id}/initiatives/{initiative.id}/complete",
+            json={"summary": "All tasks done"},
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data["complete"] is True
+        assert data["id"] == initiative.id
+
+    def test_complete_initiative_not_found_returns_404(self, client, db_session):
+        """POST /complete on nonexistent initiative returns 404."""
+        project = _create_project(db_session)
+
+        response = client.post(
+            f"/api/projects/{project.id}/initiatives/99999/complete",
+            json={"summary": "done"},
+        )
+        assert response.status_code == 404
+
 
 class TestProjectsWithoutHierarchy:
     """Tests verifying that project endpoints no longer support hierarchy fields."""

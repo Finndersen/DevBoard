@@ -34,6 +34,26 @@ export interface ProjectCreate {
   custom_fields?: Record<string, unknown> | null
 }
 
+export interface Initiative {
+  id: number
+  name: string
+  description: string
+  project_id: number
+  specification_document_id: number
+  complete: boolean
+  created_at: string
+}
+
+export interface InitiativeCreate {
+  name: string
+  description: string
+}
+
+export interface InitiativeUpdate {
+  name?: string
+  description?: string
+}
+
 export interface WorkflowActionInfo {
   key: string
 }
@@ -1145,6 +1165,35 @@ export class ApiClient {
     return this.request<Project>(`/api/projects/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(project),
+    })
+  }
+
+  // Initiatives
+  async getInitiatives(projectId: number | string, params?: { complete?: boolean }): Promise<Initiative[]> {
+    const searchParams = new URLSearchParams()
+    if (params?.complete !== undefined) searchParams.set('complete', String(params.complete))
+    const query = searchParams.toString()
+    return this.request<Initiative[]>(`/api/projects/${projectId}/initiatives${query ? `?${query}` : ''}`)
+  }
+
+  async createInitiative(projectId: number | string, data: InitiativeCreate): Promise<Initiative> {
+    return this.request<Initiative>(`/api/projects/${projectId}/initiatives`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    })
+  }
+
+  async updateInitiative(projectId: number | string, initiativeId: number, data: InitiativeUpdate): Promise<Initiative> {
+    return this.request<Initiative>(`/api/projects/${projectId}/initiatives/${initiativeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    })
+  }
+
+  async completeInitiative(projectId: number | string, initiativeId: number, summary: string): Promise<Initiative> {
+    return this.request<Initiative>(`/api/projects/${projectId}/initiatives/${initiativeId}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({ summary }),
     })
   }
 

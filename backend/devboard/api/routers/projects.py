@@ -32,8 +32,10 @@ from devboard.api.dependencies.services import (
 from devboard.api.schemas import (
     CodebaseResponse,
     DeleteResponse,
+    InitiativeComplete,
     InitiativeCreate,
     InitiativeResponse,
+    InitiativeUpdate,
     ProjectCreate,
     ProjectResponse,
     ProjectUpdate,
@@ -48,6 +50,7 @@ from devboard.api.schemas.conversation import (
 from devboard.api.schemas.task import TaskCreateFromPR
 from devboard.db.models import ParentEntityType
 from devboard.db.models.enums import EntityType
+from devboard.db.models.initiative import Initiative
 from devboard.db.models.project import Project
 from devboard.db.repositories import (
     CodebaseRepository,
@@ -93,6 +96,18 @@ async def _resolve_model_id_override(
     else:
         auto_model_type = ModelType(model_type)
     return agent_config_service.get_model_id_for_type(auto_model_type, effective_config.engine)
+
+
+def _build_initiative_response(initiative: Initiative) -> InitiativeResponse:
+    return InitiativeResponse(
+        id=initiative.id,
+        name=initiative.name,
+        description=initiative.description,
+        project_id=initiative.project_id,
+        specification_document_id=initiative.specification_document_id,
+        complete=initiative.complete,
+        created_at=initiative.created_at,
+    )
 
 
 def _build_project_response(project: Project, conversation_id: int | None = None) -> ProjectResponse:
@@ -261,15 +276,7 @@ async def create_initiative(
 
     project_repo.db.commit()
     project_repo.db.refresh(created)
-    return InitiativeResponse(
-        id=created.id,
-        name=created.name,
-        description=created.description,
-        project_id=created.project_id,
-        specification_document_id=created.specification_document_id,
-        complete=created.complete,
-        created_at=created.created_at,
-    )
+    return _build_initiative_response(created)
 
 
 @router.get("/{project_id}/initiatives", response_model=list[InitiativeResponse])
@@ -281,18 +288,7 @@ async def list_initiatives(
 ) -> list[InitiativeResponse]:
     """List initiatives for a project."""
     initiatives = initiative_repo.get_all(project_id=project_id, complete=complete)
-    return [
-        InitiativeResponse(
-            id=i.id,
-            name=i.name,
-            description=i.description,
-            project_id=i.project_id,
-            specification_document_id=i.specification_document_id,
-            complete=i.complete,
-            created_at=i.created_at,
-        )
-        for i in initiatives
-    ]
+    return [_build_initiative_response(i) for i in initiatives]
 
 
 @router.get("/{project_id}/initiatives/{initiative_id}", response_model=InitiativeResponse)
@@ -306,15 +302,53 @@ async def get_initiative(
     initiative = initiative_repo.get_by_id(initiative_id)
     if not initiative or initiative.project_id != project_id:
         raise HTTPException(status_code=404, detail="Initiative not found")
-    return InitiativeResponse(
-        id=initiative.id,
-        name=initiative.name,
-        description=initiative.description,
-        project_id=initiative.project_id,
-        specification_document_id=initiative.specification_document_id,
-        complete=initiative.complete,
-        created_at=initiative.created_at,
+    return _build_initiative_response(initiative)
+
+
+@router.patch("/{project_id}/initiatives/{initiative_id}", response_model=InitiativeResponse)
+async def update_initiative(
+    project_id: int,
+    initiative_id: int,
+    initiative_update: InitiativeUpdate,
+    _project: Project = Depends(get_verified_project),
+    initiative_repo: InitiativeRepository = Depends(get_initiative_repository),
+    project_service: ProjectService = Depends(get_project_service),
+    project_repo: ProjectRepository = Depends(get_project_repository),
+) -> InitiativeResponse:
+    """Update an initiative's name and/or description."""
+    initiative = initiative_repo.get_by_id(initiative_id)
+    if not initiative or initiative.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+
+    updated = project_service.update_initiative(
+        initiative=initiative,
+        name=initiative_update.name,
+        description=initiative_update.description,
     )
+    project_repo.db.commit()
+    project_repo.db.refresh(updated)
+    return _build_initiative_response(updated)
+
+
+@router.post("/{project_id}/initiatives/{initiative_id}/complete", response_model=InitiativeResponse)
+async def complete_initiative(
+    project_id: int,
+    initiative_id: int,
+    body: InitiativeComplete,
+    _project: Project = Depends(get_verified_project),
+    initiative_repo: InitiativeRepository = Depends(get_initiative_repository),
+    project_service: ProjectService = Depends(get_project_service),
+    project_repo: ProjectRepository = Depends(get_project_repository),
+) -> InitiativeResponse:
+    """Mark an initiative as complete."""
+    initiative = initiative_repo.get_by_id(initiative_id)
+    if not initiative or initiative.project_id != project_id:
+        raise HTTPException(status_code=404, detail="Initiative not found")
+
+    updated = project_service.complete_initiative(initiative=initiative, summary=body.summary)
+    project_repo.db.commit()
+    project_repo.db.refresh(updated)
+    return _build_initiative_response(updated)
 
 
 # Project Conversation Endpoints

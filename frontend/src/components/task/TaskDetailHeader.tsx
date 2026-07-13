@@ -12,7 +12,7 @@ import { TaskStatus } from '../../lib/api'
 import type { Task, Codebase, TaskGitStatus, CustomFieldDefinition } from '../../lib/api'
 import { useEditableField } from '../../hooks/useEditableField'
 import { Button, Input, StatusBadge, ConfirmDialog } from '../ui'
-import { textColors, borderColors, surfaces, hoverColors, projectColors } from '../../styles/designSystem'
+import { textColors, borderColors, surfaces, hoverColors } from '../../styles/designSystem'
 import { CustomFieldsPopover } from '../common/CustomFieldsPanel'
 
 // Git branch icon (Y-shape: trunk at bottom splitting into branch at top-right)
@@ -192,7 +192,6 @@ export function TaskDetailHeader({
               title={project.name}
               className={`flex items-center gap-1 px-1.5 py-0.5 rounded ${hoverColors.default} transition-colors`}
             >
-              <span className={`${projectColors.icon} font-medium`}>◆</span>
               <span className={`${textColors.accent} hover:underline max-w-[100px] truncate`}>{project.name}</span>
             </Link>
           )}

@@ -93,9 +93,8 @@ describe('TaskDetailHeader', () => {
   })
 
   describe('Project breadcrumb', () => {
-    it('shows ◆ symbol and project name', () => {
+    it('shows project name', () => {
       renderWithRouter(<TaskDetailHeader {...defaultProps} />)
-      expect(screen.getByText('◆')).toBeInTheDocument()
       expect(screen.getByText('Test Project')).toBeInTheDocument()
     })
 
