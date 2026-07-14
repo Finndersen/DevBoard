@@ -106,10 +106,11 @@ function ProjectDetail({ id }: ProjectDetailProps) {
   // Note: Specification is edited via document update API, not project update
   const specificationField = useEditableField(
     specificationDoc?.content || '',
-    async () => {
-      // TODO: Implement document update API call to save specification
-      // For now, specification editing is handled through document management UI
-      await refetchSpecification()
+    async (value: string) => {
+      if (specificationDoc) {
+        await apiClient.updateDocument(specificationDoc.id, value)
+        await refetchSpecification()
+      }
     }
   )
 

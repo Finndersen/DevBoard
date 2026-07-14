@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
-import type { Project, Task, ConfigurationDetailResponse, IntegrationTestResponse, DocumentResponse, GlobalContextResponse } from '../../lib/api'
+import { TaskStatus } from '../../lib/api'
+import type { Project, Task, Initiative, TaskListItem, ConfigurationDetailResponse, IntegrationTestResponse, DocumentResponse, GlobalContextResponse } from '../../lib/api'
 
 // Mock documents data for separate document API calls
 const mockDocuments: Record<number, DocumentResponse> = {
@@ -102,6 +103,69 @@ const mockTasks: Task[] = [
   },
 ]
 
+const mockActiveInitiatives: Initiative[] = [
+  {
+    id: 10,
+    name: 'Active Initiative',
+    description: 'Active initiative description',
+    project_id: 1,
+    specification_document_id: 100,
+    complete: false,
+    created_at: '2024-01-01T00:00:00Z',
+  },
+]
+
+const mockCompletedInitiatives: Initiative[] = [
+  {
+    id: 20,
+    name: 'Completed Initiative',
+    description: 'Completed initiative description',
+    project_id: 1,
+    specification_document_id: 200,
+    complete: true,
+    created_at: '2024-01-01T00:00:00Z',
+  },
+]
+
+const mockTaskListItems: TaskListItem[] = [
+  {
+    id: 101,
+    title: 'Planning Task',
+    project_id: 1,
+    project_name: 'Test Project',
+    codebase_id: 0,
+    status: TaskStatus.PLANNING,
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2024-01-01T00:00:00Z',
+    initiative_id: 10,
+    initiative_name: 'Active Initiative',
+  },
+  {
+    id: 102,
+    title: 'Implementing Task',
+    project_id: 1,
+    project_name: 'Test Project',
+    codebase_id: 0,
+    status: TaskStatus.IMPLEMENTING,
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2024-01-01T00:00:00Z',
+    initiative_id: 10,
+    initiative_name: 'Active Initiative',
+  },
+  {
+    id: 103,
+    title: 'Merged Task',
+    project_id: 1,
+    project_name: 'Test Project',
+    codebase_id: 0,
+    status: TaskStatus.MERGED,
+    created_at: '2024-01-01T00:00:00Z',
+    updated_at: '2024-01-01T00:00:00Z',
+    initiative_id: 10,
+    initiative_name: 'Active Initiative',
+  },
+]
+
 const mockConfigurationResponse: ConfigurationDetailResponse = {
   key: 'integration.github.main',
   fields: [
@@ -182,6 +246,68 @@ export const handlers = [
       return HttpResponse.json(doc)
     }
     return new HttpResponse(null, { status: 404 })
+  }),
+
+  http.patch('*/api/documents/:id', async ({ params, request }) => {
+    const body = await request.json() as { content: string }
+    return HttpResponse.json({
+      id: Number(params.id),
+      document_type: 'project_specification',
+      content: body.content,
+      content_hash: 'updated_hash',
+      created_at: '2024-01-01T00:00:00Z',
+      updated_at: new Date().toISOString(),
+    })
+  }),
+
+  // Initiatives endpoints
+  http.get('*/api/projects/:projectId/initiatives', ({ request }) => {
+    const url = new URL(request.url)
+    const completeParam = url.searchParams.get('complete')
+    if (completeParam === 'true') {
+      return HttpResponse.json(mockCompletedInitiatives)
+    }
+    return HttpResponse.json(mockActiveInitiatives)
+  }),
+
+  http.post('*/api/projects/:projectId/initiatives', async ({ params, request }) => {
+    const body = await request.json() as { name: string; description: string }
+    const initiative: Initiative = {
+      id: Date.now(),
+      name: body.name,
+      description: body.description,
+      project_id: Number(params.projectId),
+      specification_document_id: Date.now() + 1,
+      complete: false,
+      created_at: new Date().toISOString(),
+    }
+    return HttpResponse.json(initiative)
+  }),
+
+  http.patch('*/api/projects/:projectId/initiatives/:initiativeId', async ({ params, request }) => {
+    const body = await request.json() as { name?: string; description?: string }
+    return HttpResponse.json({
+      ...mockActiveInitiatives[0],
+      id: Number(params.initiativeId),
+      ...body,
+    })
+  }),
+
+  http.post('*/api/projects/:projectId/initiatives/:initiativeId/complete', async () => {
+    return HttpResponse.json({
+      ...mockActiveInitiatives[0],
+      complete: true,
+    })
+  }),
+
+  // Tasks list endpoint (used by useAllTasks with ?project_id and ?status params)
+  http.get('*/api/tasks', ({ request }) => {
+    const url = new URL(request.url)
+    const projectId = url.searchParams.get('project_id')
+    if (projectId) {
+      return HttpResponse.json(mockTaskListItems.filter(t => t.project_id === Number(projectId)))
+    }
+    return HttpResponse.json(mockTaskListItems)
   }),
 
   http.get('*/api/projects/:id', ({ params }) => {
