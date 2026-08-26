@@ -100,7 +100,7 @@ describe('CreateTaskModal — model type selector', () => {
     return selects[selects.length - 1]
   }
 
-  it('shows auto-select toggle (checked) and disabled dropdown when prompt is provided', async () => {
+  it('shows auto-select toggle (checked) and hides dropdown when prompt is provided', async () => {
     const user = userEvent.setup()
     render(
       <CreateTaskModal draftId={TEST_DRAFT_ID} onClose={vi.fn()} projectId={TEST_PROJECT_ID} />
@@ -112,8 +112,10 @@ describe('CreateTaskModal — model type selector', () => {
     const toggle = await screen.findByRole('checkbox', { name: /Auto-select from prompt/i })
     expect(toggle).toBeChecked()
 
-    const modelSelect = await findModelSelect()
-    expect(modelSelect).toBeDisabled()
+    // When auto-select is on, the model dropdown should be hidden entirely
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Fast/i })).not.toBeInTheDocument()
+    })
   })
 
   it('enables dropdown when auto-select toggle is unchecked', async () => {
@@ -485,8 +487,9 @@ describe('CreateTaskModal — non-blocking submission', () => {
 
   it('closes modal immediately on submit without waiting for API response', async () => {
     const { apiClient } = await import('../../../lib/api')
+    // Use a never-resolving promise so no background callbacks fire after the test ends
     vi.mocked(apiClient.createTask).mockImplementation(
-      () => new Promise(resolve => setTimeout(() => resolve(mockCreatedTask), 100))
+      () => new Promise(() => {})
     )
 
     const onClose = vi.fn()

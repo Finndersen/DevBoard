@@ -10,7 +10,7 @@ import { CheckCircleIcon as CheckCircleSolidIcon } from '@heroicons/react/24/sol
 import { TaskStatus } from '../../lib/api'
 import { GitHubIcon } from '../icons/GitHubIcon'
 import { StatusIndicator, ReviewBadge } from '../github/PRStatusComponents'
-import { borderColors } from '../../styles/designSystem'
+import { borderColors, statusColors } from '../../styles/designSystem'
 
 export interface TaskArtifactStepperProps {
   activeStep: 'specification' | 'plan' | 'changes' | 'pullrequest' | 'summary'
@@ -117,6 +117,14 @@ export function TaskArtifactStepper({
 
   const getPRBadges = () => {
     if (!prStatus) return null
+
+    if (prStatus.merged) {
+      return (
+        <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${statusColors.info.bg} ${statusColors.info.text}`}>
+          Merged
+        </span>
+      )
+    }
 
     return (
       <div className="flex items-center gap-1">

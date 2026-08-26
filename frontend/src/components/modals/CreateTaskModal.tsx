@@ -473,16 +473,19 @@ export default function CreateTaskModal({ draftId, onClose, projectId }: CreateT
         {/* Working Branch Configuration */}
         {formData.codebase_id && (
           <div>
-            <div className="flex items-center mb-2">
-              <input
-                type="checkbox"
-                id="auto-generate-branch"
-                checked={formData.autoGenerateBranch}
-                onChange={handleAutoGenerateChange}
-                className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-              />
-              <label htmlFor="auto-generate-branch" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                Auto-generate working branch
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                Branch Name
+              </label>
+              <label htmlFor="auto-generate-branch" className="flex items-center gap-1.5 text-sm font-normal text-gray-500 dark:text-gray-400">
+                <input
+                  type="checkbox"
+                  id="auto-generate-branch"
+                  checked={formData.autoGenerateBranch}
+                  onChange={handleAutoGenerateChange}
+                  className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                />
+                Auto-generate
               </label>
             </div>
             {!formData.autoGenerateBranch && (
@@ -499,56 +502,55 @@ export default function CreateTaskModal({ draftId, onClose, projectId }: CreateT
         {/* Agent Model Configuration */}
         {formData.codebase_id && (
           <div>
-            {formData.initial_message?.trim() && (
-              <div className="flex items-center mb-2">
-                <input
-                  type="checkbox"
-                  id="auto-select-model"
-                  checked={formData.autoSelectModel}
-                  onChange={handleAutoSelectModelChange}
-                  className="mr-2 h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                />
-                <label htmlFor="auto-select-model" className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  Auto-select from prompt
-                </label>
-              </div>
-            )}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-sm font-medium text-gray-700 dark:text-gray-300">
                 Agent Model
               </label>
-              <select
-                value={formData.model_type}
-                onChange={handleModelTypeChange}
-                disabled={!!(formData.autoSelectModel && formData.initial_message?.trim())}
-                className={`w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-white/[0.06] text-gray-900 dark:text-white ${
-                  formData.autoSelectModel && formData.initial_message?.trim() ? 'opacity-60 cursor-not-allowed' : ''
-                }`}
-              >
-                {agentConfigLoading ? (
-                  <option>Loading models...</option>
-                ) : (
-                  <>
-                    <option value="fast">
-                      Fast{agentConfig?.model_type_display_names?.fast ? ` (${agentConfig.model_type_display_names.fast})` : ''}
-                    </option>
-                    <option value="standard">
-                      Standard{agentConfig?.model_type_display_names?.standard ? ` (${agentConfig.model_type_display_names.standard})` : ''}
-                    </option>
-                    <option value="advanced">
-                      Advanced{agentConfig?.model_type_display_names?.advanced ? ` (${agentConfig.model_type_display_names.advanced})` : ''}
-                    </option>
-                  </>
-                )}
-              </select>
-              {formData.model_type && (
-                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {formData.model_type === 'fast' && 'Trivial/mechanical changes only'}
-                  {formData.model_type === 'standard' && 'Moderate complexity'}
-                  {formData.model_type === 'advanced' && 'Complex/architectural changes'}
-                </p>
+              {formData.initial_message?.trim() && (
+                <label htmlFor="auto-select-model" className="flex items-center gap-1.5 text-sm font-normal text-gray-500 dark:text-gray-400">
+                  <input
+                    type="checkbox"
+                    id="auto-select-model"
+                    checked={formData.autoSelectModel}
+                    onChange={handleAutoSelectModelChange}
+                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                  />
+                  Auto-select from prompt
+                </label>
               )}
             </div>
+            {(!formData.autoSelectModel || !formData.initial_message?.trim()) && (
+              <div>
+                <select
+                  value={formData.model_type}
+                  onChange={handleModelTypeChange}
+                  className="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 bg-white dark:bg-white/[0.06] text-gray-900 dark:text-white"
+                >
+                  {agentConfigLoading ? (
+                    <option>Loading models...</option>
+                  ) : (
+                    <>
+                      <option value="fast">
+                        Fast{agentConfig?.model_type_display_names?.fast ? ` (${agentConfig.model_type_display_names.fast})` : ''}
+                      </option>
+                      <option value="standard">
+                        Standard{agentConfig?.model_type_display_names?.standard ? ` (${agentConfig.model_type_display_names.standard})` : ''}
+                      </option>
+                      <option value="advanced">
+                        Advanced{agentConfig?.model_type_display_names?.advanced ? ` (${agentConfig.model_type_display_names.advanced})` : ''}
+                      </option>
+                    </>
+                  )}
+                </select>
+                {formData.model_type && (
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {formData.model_type === 'fast' && 'Trivial/mechanical changes only'}
+                    {formData.model_type === 'standard' && 'Moderate complexity'}
+                    {formData.model_type === 'advanced' && 'Complex/architectural changes'}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 
