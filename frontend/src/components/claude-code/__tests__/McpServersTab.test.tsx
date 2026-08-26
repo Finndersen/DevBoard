@@ -76,6 +76,14 @@ describe('McpServersTab', () => {
     })
   })
 
+  it('sorts connected rows before ones needing action or failed', async () => {
+    render(<McpServersTab />)
+    await waitFor(() => expect(screen.getByText('claude.ai Perk')).toBeInTheDocument())
+
+    const rowNames = screen.getAllByRole('row').slice(1).map((row) => within(row).getAllByRole('cell')[0].textContent)
+    expect(rowNames).toEqual(['claude.ai Perk', 'datadog', 'local-tool'])
+  })
+
   it('shows Authenticate button only for needs_auth rows', async () => {
     render(<McpServersTab />)
     await waitFor(() => {

@@ -194,6 +194,35 @@ class TestExecuteShellCommand:
             assert call_args[0][0] == "echo test > /tmp/output.txt"
 
     @pytest.mark.asyncio
+    async def test_pty_stdin_does_not_receive_immediate_eof(self):
+        """A process reading stdin under a real pty should block waiting for input, not see EOF."""
+        with pytest.raises(ShellCommandTimeoutError):
+            await execute_shell_command(
+                ["python3", "-c", "import sys; sys.stdin.readline(); print('got input')"],
+                timeout=0.5,
+                use_pty=True,
+            )
+
+    @pytest.mark.asyncio
+    async def test_without_pty_stdin_receives_immediate_eof(self):
+        """Without a pty, stdin is DEVNULL — readline() should return immediately with EOF."""
+        result = await execute_shell_command(
+            ["python3", "-c", "import sys; sys.stdin.readline(); print('got input')"],
+            timeout=5.0,
+        )
+
+        assert result.success is True
+        assert "got input" in result.stdout
+
+    @pytest.mark.asyncio
+    async def test_pty_captures_stdout(self):
+        """use_pty=True should still capture the command's output."""
+        result = await execute_shell_command(["echo", "hello from pty"], use_pty=True)
+
+        assert result.success is True
+        assert "hello from pty" in result.stdout
+
+    @pytest.mark.asyncio
     async def test_regular_command_uses_exec_not_shell(self):
         """Test regular command without shell syntax uses create_subprocess_exec."""
         mock_process = Mock()

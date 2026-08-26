@@ -157,6 +157,6 @@ async def authenticate_mcp_server(
     name: str,
     mcp_interface: AgentEngineMcpInterface = Depends(_get_mcp_interface),
 ) -> dict[str, str]:
-    """Initiate authentication for an MCP server (fire-and-forget)."""
-    mcp_interface.initiate_mcp_auth(name)
+    """Run the MCP server login flow. Blocks until it completes, fails, or times out."""
+    await mcp_interface.initiate_mcp_auth(name)
     return {"message": "Authentication initiated"}

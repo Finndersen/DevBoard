@@ -1,6 +1,5 @@
 """Abstract interface for MCP server operations via agent engine CLI."""
 
-import asyncio
 from abc import ABC, abstractmethod
 
 import logfire
@@ -23,8 +22,8 @@ class AgentEngineMcpInterface(ABC):
         pass
 
     @abstractmethod
-    def initiate_mcp_auth(self, name: str) -> None:
-        """Initiate authentication for an MCP server (fire-and-forget)."""
+    async def initiate_mcp_auth(self, name: str) -> None:
+        """Run the MCP server login flow to completion (or until it times out)."""
         pass
 
 
@@ -52,11 +51,14 @@ class ClaudeCodeMcpInterface(AgentEngineMcpInterface):
 
         return self._parse_server_status(result.stdout)
 
-    def initiate_mcp_auth(self, name: str) -> None:
-        """Start `claude mcp login <name>` as a background task (fire-and-forget)."""
-        asyncio.create_task(
-            execute_shell_command(["claude", "mcp", "login", name], timeout=300.0, raise_on_error=False)
-        )
+    async def initiate_mcp_auth(self, name: str) -> None:
+        """Run `claude mcp login <name>` to completion (up to 300s), e.g. through an OAuth redirect.
+
+        Uses a pty: some login flows race a local OAuth callback against reading a pasted
+        redirect URL from stdin, and treat a closed/piped stdin (EOF) as an immediate
+        cancellation rather than something to wait on.
+        """
+        await execute_shell_command(["claude", "mcp", "login", name], timeout=300.0, raise_on_error=False, use_pty=True)
 
     @staticmethod
     def _parse_mcp_servers(output: str) -> list[McpServerResponse]:

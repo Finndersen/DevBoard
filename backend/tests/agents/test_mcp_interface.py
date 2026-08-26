@@ -1,6 +1,6 @@
 """Tests for ClaudeCodeMcpInterface MCP server operations."""
 
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -141,21 +141,13 @@ class TestInitiateMcpAuth:
     """Tests for ClaudeCodeMcpInterface.initiate_mcp_auth."""
 
     @pytest.mark.asyncio
-    async def test_fires_background_task_without_blocking(self):
-        mock_task = MagicMock()
+    async def test_awaits_login_command_to_completion(self):
         shell_mock = AsyncMock(return_value=_make_result())
 
         with patch("devboard.agents.mcp_interface.execute_shell_command", new=shell_mock):
-            with patch("devboard.agents.mcp_interface.asyncio.create_task", return_value=mock_task) as mock_create_task:
-                ClaudeCodeMcpInterface().initiate_mcp_auth("my-server")
+            result = await ClaudeCodeMcpInterface().initiate_mcp_auth("my-server")
 
-        mock_create_task.assert_called_once()
-        # Shell command should NOT have been awaited directly — create_task wraps the coroutine
-        shell_mock.assert_not_awaited()
-
-    def test_returns_none_immediately(self):
-        """initiate_mcp_auth is synchronous and returns None immediately."""
-        with patch("devboard.agents.mcp_interface.asyncio.create_task"):
-            result = ClaudeCodeMcpInterface().initiate_mcp_auth("my-server")
-
+        shell_mock.assert_awaited_once_with(
+            ["claude", "mcp", "login", "my-server"], timeout=300.0, raise_on_error=False, use_pty=True
+        )
         assert result is None

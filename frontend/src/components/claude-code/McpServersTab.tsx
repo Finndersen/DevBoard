@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import { statusColors, textColors, borderColors } from '../../styles/designSystem'
 import { apiClient } from '../../lib/api'
@@ -6,6 +6,13 @@ import type { McpServer } from '../../lib/api'
 
 const POLL_INTERVAL_MS = 3000
 const POLL_MAX_COUNT = 20
+
+// Surface healthy connections first, then servers needing action, then failures.
+const STATUS_SORT_ORDER: Record<McpServer['status'], number> = {
+  connected: 0,
+  needs_auth: 1,
+  failed: 2,
+}
 
 export default function McpServersTab() {
   const [servers, setServers] = useState<McpServer[]>([])
@@ -104,6 +111,15 @@ export default function McpServersTab() {
     [stopPolling]
   )
 
+  const sortedServers = useMemo(
+    () =>
+      [...servers].sort((a, b) => {
+        const statusDiff = STATUS_SORT_ORDER[a.status] - STATUS_SORT_ORDER[b.status]
+        return statusDiff !== 0 ? statusDiff : a.name.localeCompare(b.name)
+      }),
+    [servers]
+  )
+
   const getStatusDisplay = (status: McpServer['status']) => {
     switch (status) {
       case 'connected':
@@ -170,7 +186,7 @@ export default function McpServersTab() {
               </tr>
             </thead>
             <tbody>
-              {servers.map((server) => {
+              {sortedServers.map((server) => {
                 const statusDisplay = getStatusDisplay(server.status)
                 const typeDisplay = getTypeDisplay(server.type)
                 const isAuthenticating = authenticating.has(server.name)

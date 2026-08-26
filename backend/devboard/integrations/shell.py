@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import pty
 from pathlib import Path
 
 import logfire
@@ -51,12 +52,39 @@ class ShellCommandResult:
         return self.returncode == 0
 
 
+async def _drain_pty(master_fd: int) -> bytes:
+    """Read from a pty master fd until the slave side closes (EOF/EIO)."""
+    loop = asyncio.get_running_loop()
+    output = bytearray()
+    done: asyncio.Future[None] = loop.create_future()
+
+    def _on_readable() -> None:
+        try:
+            chunk = os.read(master_fd, 4096)
+        except OSError:
+            # BSD/macOS ptys raise EIO once the slave side has no more writers, rather
+            # than returning b"" like a pipe would.
+            chunk = b""
+        if chunk:
+            output.extend(chunk)
+        elif not done.done():
+            done.set_result(None)
+
+    loop.add_reader(master_fd, _on_readable)
+    try:
+        await done
+    finally:
+        loop.remove_reader(master_fd)
+    return bytes(output)
+
+
 async def execute_shell_command(
     command: list[str],
     working_dir: str | Path | None = None,
     timeout: float = 30.0,
     raise_on_error: bool = True,
     env: dict[str, str] | None = None,
+    use_pty: bool = False,
 ) -> ShellCommandResult:
     """Execute a shell command asynchronously.
 
@@ -68,6 +96,10 @@ async def execute_shell_command(
         timeout: Command timeout in seconds (default: 30)
         raise_on_error: Whether to raise exception on non-zero return code (default: True)
         env: Additional environment variables to set for the command (merged with current env)
+        use_pty: Attach stdin/stdout/stderr to a pseudo-terminal instead of plain pipes.
+                Some interactive CLIs behave differently under a real TTY — e.g. treating
+                a closed/piped stdin as an immediate cancellation rather than something to
+                wait on. Mutually exclusive with shell-syntax commands.
 
     Returns:
         ShellCommandResult with stdout, stderr, and return code
@@ -95,8 +127,23 @@ async def execute_shell_command(
 
     # Determine if we need shell execution (single string with shell syntax)
     use_shell = len(command) == 1 and ("|" in command[0] or ">" in command[0] or "<" in command[0])
+    master_fd: int | None = None
     try:
-        if use_shell:
+        if use_pty:
+            logfire.debug(f"Executing shell command in {cwd} with pty: {' '.join(command)}, timeout {timeout}s")
+            master_fd, slave_fd = pty.openpty()
+            try:
+                process = await asyncio.create_subprocess_exec(
+                    *command,
+                    cwd=cwd,
+                    stdout=slave_fd,
+                    stderr=slave_fd,
+                    stdin=slave_fd,
+                    env=command_env,
+                )
+            finally:
+                os.close(slave_fd)
+        elif use_shell:
             logfire.debug(f"Executing shell command in {cwd}: {' '.join(command)}, timeout {timeout}s")
             process = await asyncio.create_subprocess_shell(
                 command[0],
@@ -118,7 +165,13 @@ async def execute_shell_command(
             )
 
         try:
-            stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
+            if master_fd is not None:
+                _, stdout = await asyncio.wait_for(
+                    asyncio.gather(process.wait(), _drain_pty(master_fd)), timeout=timeout
+                )
+                stderr = b""
+            else:
+                stdout, stderr = await asyncio.wait_for(process.communicate(), timeout=timeout)
         except TimeoutError as e:
             try:
                 process.kill()
@@ -127,9 +180,12 @@ async def execute_shell_command(
                 pass
 
             raise ShellCommandTimeoutError(f"Command timed out after {timeout} seconds: {' '.join(command)}") from e
+        finally:
+            if master_fd is not None:
+                os.close(master_fd)
 
-        stdout_text = stdout.decode("utf-8")
-        stderr_text = stderr.decode("utf-8")
+        stdout_text = stdout.decode("utf-8", errors="replace")
+        stderr_text = stderr.decode("utf-8", errors="replace")
 
         assert process.returncode is not None, "Process return code is None after communicate()"
         result = ShellCommandResult(stdout_text, stderr_text, process.returncode)

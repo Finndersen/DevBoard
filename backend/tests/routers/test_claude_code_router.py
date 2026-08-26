@@ -185,10 +185,10 @@ class TestGetMcpServerStatusEndpoint:
 class TestAuthenticateMcpServerEndpoint:
     """Tests for POST /api/claude-code/mcp-servers/{name}/authenticate."""
 
-    def test_returns_200_with_message_immediately(self, client):
-        """Returns 200 with message; does not block on auth completion."""
+    def test_returns_200_with_message_after_login_completes(self, client):
+        """Awaits the login flow to completion before responding."""
         mock_iface = Mock(spec=AgentEngineMcpInterface)
-        mock_iface.initiate_mcp_auth = Mock(return_value=None)
+        mock_iface.initiate_mcp_auth = AsyncMock(return_value=None)
         app.dependency_overrides[_get_mcp_interface] = lambda: mock_iface
 
         try:
@@ -198,4 +198,4 @@ class TestAuthenticateMcpServerEndpoint:
 
         assert response.status_code == 200
         assert response.json() == {"message": "Authentication initiated"}
-        mock_iface.initiate_mcp_auth.assert_called_once_with("my-server")
+        mock_iface.initiate_mcp_auth.assert_awaited_once_with("my-server")
