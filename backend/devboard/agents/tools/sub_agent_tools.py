@@ -182,7 +182,9 @@ def create_multi_codebase_investigation_tool(
         **ONLY use this tool for discovery questions that require searching across multiple files** — e.g. finding where
         functionality lives, understanding cross-cutting patterns, or tracing how data flows across components.
 
-        **NEVER use this tool when you already know the file path** — read it directly with the `Read` tool instead.
+        **NEVER use this tool when you already know the file path(s)** — even if there's more than one — read them
+        directly with the `Read` tool instead (call it multiple times / in parallel if needed). Bundling several
+        already-known files into one query is still not "cross-file discovery".
 
         Use this tool for questions like:
         - Where is [functionality] implemented? Which files handle [feature]?
