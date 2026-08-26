@@ -1,14 +1,20 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import { statusColors, textColors, borderColors } from '../../styles/designSystem'
 import { apiClient } from '../../lib/api'
 import type { McpServer } from '../../lib/api'
+
+const POLL_INTERVAL_MS = 3000
+const POLL_MAX_COUNT = 20
 
 export default function McpServersTab() {
   const [servers, setServers] = useState<McpServer[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [isRefreshing, setIsRefreshing] = useState(false)
+  const [authenticating, setAuthenticating] = useState<Set<string>>(new Set())
+  const [authErrors, setAuthErrors] = useState<Record<string, string>>({})
+  const pollIntervalsRef = useRef<Record<string, ReturnType<typeof setInterval>>>({})
 
   const fetchServers = useCallback(async (isRefresh = false) => {
     if (isRefresh) setIsRefreshing(true)
@@ -28,6 +34,75 @@ export default function McpServersTab() {
   useEffect(() => {
     fetchServers()
   }, [fetchServers])
+
+  // Cleanup all polling intervals on unmount
+  useEffect(() => {
+    const intervals = pollIntervalsRef.current
+    return () => {
+      Object.values(intervals).forEach(clearInterval)
+    }
+  }, [])
+
+  const stopPolling = useCallback((name: string) => {
+    if (pollIntervalsRef.current[name]) {
+      clearInterval(pollIntervalsRef.current[name])
+      delete pollIntervalsRef.current[name]
+    }
+  }, [])
+
+  const handleAuthenticate = useCallback(
+    async (serverName: string) => {
+      setAuthenticating((prev) => new Set(prev).add(serverName))
+      setAuthErrors((prev) => {
+        const next = { ...prev }
+        delete next[serverName]
+        return next
+      })
+
+      // Fire-and-forget
+      apiClient.authenticateClaudeCodeMcpServer(serverName).catch(() => {
+        // Ignore — the polling loop will surface failure via needs_auth timeout
+      })
+
+      let pollCount = 0
+      const interval = setInterval(async () => {
+        pollCount++
+        try {
+          const result = await apiClient.getClaudeCodeMcpServerStatus(serverName)
+          if (result.status === 'connected' || result.status === 'failed') {
+            setServers((prev) =>
+              prev.map((s) => (s.name === serverName ? { ...s, status: result.status } : s))
+            )
+            setAuthenticating((prev) => {
+              const next = new Set(prev)
+              next.delete(serverName)
+              return next
+            })
+            stopPolling(serverName)
+            return
+          }
+        } catch {
+          // Continue polling on transient errors
+        }
+
+        if (pollCount >= POLL_MAX_COUNT) {
+          setAuthenticating((prev) => {
+            const next = new Set(prev)
+            next.delete(serverName)
+            return next
+          })
+          setAuthErrors((prev) => ({
+            ...prev,
+            [serverName]: 'Authentication timed out — please try again',
+          }))
+          stopPolling(serverName)
+        }
+      }, POLL_INTERVAL_MS)
+
+      pollIntervalsRef.current[serverName] = interval
+    },
+    [stopPolling]
+  )
 
   const getStatusDisplay = (status: McpServer['status']) => {
     switch (status) {
@@ -51,8 +126,9 @@ export default function McpServersTab() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center h-full">
+      <div className="flex flex-col items-center justify-center h-full gap-3">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600" />
+        <p className={`text-sm ${textColors.muted}`}>Loading MCP server status (this may take up to 60s)…</p>
       </div>
     )
   }
@@ -90,12 +166,15 @@ export default function McpServersTab() {
                 <th className={`text-left px-4 py-2 font-medium ${textColors.muted}`}>Type</th>
                 <th className={`text-left px-4 py-2 font-medium ${textColors.muted}`}>URL / Command</th>
                 <th className={`text-left px-4 py-2 font-medium ${textColors.muted}`}>Status</th>
+                <th className={`text-left px-4 py-2 font-medium ${textColors.muted}`}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {servers.map((server) => {
                 const statusDisplay = getStatusDisplay(server.status)
                 const typeDisplay = getTypeDisplay(server.type)
+                const isAuthenticating = authenticating.has(server.name)
+                const authError = authErrors[server.name]
                 return (
                   <tr key={server.name} className={`border-b ${borderColors.default} hover:bg-gray-50 dark:hover:bg-white/[0.05]`}>
                     <td className={`px-4 py-3 ${textColors.primary}`}>{server.name}</td>
@@ -105,8 +184,30 @@ export default function McpServersTab() {
                       </span>
                     </td>
                     <td className={`px-4 py-3 text-xs ${textColors.muted} font-mono`}>{server.url_or_command}</td>
-                    <td className={`px-4 py-3 font-medium ${statusDisplay.color}`}>
-                      {statusDisplay.icon} {statusDisplay.text}
+                    <td className="px-4 py-3">
+                      {isAuthenticating ? (
+                        <span className={`flex items-center gap-1.5 font-medium text-blue-600 dark:text-blue-400`}>
+                          <span className="inline-block w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                          Waiting for authentication…
+                        </span>
+                      ) : (
+                        <span className={`font-medium ${statusDisplay.color}`}>
+                          {statusDisplay.icon} {statusDisplay.text}
+                        </span>
+                      )}
+                      {authError && !isAuthenticating && server.status === 'needs_auth' && (
+                        <p className={`mt-1 text-xs ${statusColors.warning.text}`}>{authError}</p>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {server.status === 'needs_auth' && !isAuthenticating && (
+                        <button
+                          onClick={() => handleAuthenticate(server.name)}
+                          className="px-2 py-1 text-xs font-medium bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 rounded-md transition-colors"
+                        >
+                          Authenticate
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )

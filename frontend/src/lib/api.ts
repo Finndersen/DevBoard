@@ -895,6 +895,11 @@ export interface McpServer {
   type: McpServerType
 }
 
+export interface McpServerStatusResponse {
+  name: string
+  status: McpServerStatus
+}
+
 // GitHub PR Status types
 export interface AssociatedTask {
   task_id: number
@@ -1689,6 +1694,16 @@ export class ApiClient {
 
   async getClaudeCodeMcpServers(): Promise<McpServer[]> {
     return this.request<McpServer[]>('/api/claude-code/mcp-servers')
+  }
+
+  async getClaudeCodeMcpServerStatus(name: string): Promise<McpServerStatusResponse> {
+    return this.request<McpServerStatusResponse>(`/api/claude-code/mcp-servers/${encodeURIComponent(name)}`)
+  }
+
+  async authenticateClaudeCodeMcpServer(name: string): Promise<{ message: string }> {
+    return this.request<{ message: string }>(`/api/claude-code/mcp-servers/${encodeURIComponent(name)}/authenticate`, {
+      method: 'POST',
+    })
   }
 
   // GitHub PR Status

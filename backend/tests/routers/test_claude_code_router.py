@@ -6,7 +6,11 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 
 from devboard.agents.engines import AgentEngine
+from devboard.agents.mcp_interface import AgentEngineMcpInterface
 from devboard.agents.roles import AgentRoleType
+from devboard.api.main import app
+from devboard.api.routers.claude_code import _get_mcp_interface
+from devboard.api.schemas.claude_code import McpServerStatus
 from devboard.db.models import ParentEntityType
 from devboard.db.models.document import DocumentType
 from devboard.db.models.task import TaskStatus
@@ -140,3 +144,58 @@ class TestLocateSessionEndpoint:
             response = client.get("/api/claude-code/sessions/nonexistent/locate")
 
         assert response.status_code == 404
+
+
+class TestGetMcpServerStatusEndpoint:
+    """Tests for GET /api/claude-code/mcp-servers/{name}."""
+
+    def _mock_interface(self, status: McpServerStatus) -> AgentEngineMcpInterface:
+        mock = Mock(spec=AgentEngineMcpInterface)
+        mock.get_mcp_server_status = AsyncMock(return_value=status)
+        return mock
+
+    def test_returns_name_and_status(self, client):
+        """Returns McpServerStatusResponse with correct name and status."""
+        mock_iface = self._mock_interface(McpServerStatus.connected)
+        app.dependency_overrides[_get_mcp_interface] = lambda: mock_iface
+
+        try:
+            response = client.get("/api/claude-code/mcp-servers/my-server")
+        finally:
+            app.dependency_overrides.pop(_get_mcp_interface, None)
+
+        assert response.status_code == 200
+        data = response.json()
+        assert data == {"name": "my-server", "status": "connected"}
+
+    def test_returns_needs_auth_status(self, client):
+        """Returns needs_auth status when server requires authentication."""
+        mock_iface = self._mock_interface(McpServerStatus.needs_auth)
+        app.dependency_overrides[_get_mcp_interface] = lambda: mock_iface
+
+        try:
+            response = client.get("/api/claude-code/mcp-servers/auth-server")
+        finally:
+            app.dependency_overrides.pop(_get_mcp_interface, None)
+
+        assert response.status_code == 200
+        assert response.json()["status"] == "needs_auth"
+
+
+class TestAuthenticateMcpServerEndpoint:
+    """Tests for POST /api/claude-code/mcp-servers/{name}/authenticate."""
+
+    def test_returns_200_with_message_immediately(self, client):
+        """Returns 200 with message; does not block on auth completion."""
+        mock_iface = Mock(spec=AgentEngineMcpInterface)
+        mock_iface.initiate_mcp_auth = Mock(return_value=None)
+        app.dependency_overrides[_get_mcp_interface] = lambda: mock_iface
+
+        try:
+            response = client.post("/api/claude-code/mcp-servers/my-server/authenticate")
+        finally:
+            app.dependency_overrides.pop(_get_mcp_interface, None)
+
+        assert response.status_code == 200
+        assert response.json() == {"message": "Authentication initiated"}
+        mock_iface.initiate_mcp_auth.assert_called_once_with("my-server")

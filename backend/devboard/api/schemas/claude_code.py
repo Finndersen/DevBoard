@@ -30,6 +30,13 @@ class McpServerResponse(BaseModel):
     type: McpServerType
 
 
+class McpServerStatusResponse(BaseModel):
+    """Slim response model for a single MCP server's current status."""
+
+    name: str
+    status: McpServerStatus
+
+
 class ClaudeCodeProjectResponse(BaseModel):
     path: str
     encoded_path: str
