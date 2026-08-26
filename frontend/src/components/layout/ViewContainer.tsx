@@ -7,6 +7,7 @@ import TaskDetail from '../../views/TaskDetail'
 import ProjectDetail from '../../views/ProjectDetail'
 import CodebaseDetail from '../../views/CodebaseDetail'
 import MCPServersView from '../../views/MCPServers'
+import PluginsView from '../../views/Plugins'
 import Settings from '../../views/Settings'
 import ClaudeCodeView from '../../views/ClaudeCodeView'
 import ProjectsList from '../../views/ProjectsList'
@@ -64,6 +65,7 @@ export default function ViewContainer() {
             {view.type === 'background-agent-edit' && <BackgroundAgentEditor id={view.entityId} />}
             {view.type === 'background-agent-run' && <BackgroundAgentRunDetail id={view.entityId} />}
             {view.type === 'mcp-servers' && <MCPServersView />}
+            {view.type === 'plugins' && <PluginsView />}
             {view.type === 'settings' && <Settings />}
             {view.type === 'claude-code' && <ClaudeCodeView />}
           </ViewContextProvider>

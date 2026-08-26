@@ -1,3 +1,14 @@
+export interface ClaudePlugin {
+  id: string
+  version: string
+  scope: string
+  enabled: boolean
+  install_path: string
+  installed_at: string
+  last_updated: string
+  mcp_servers?: Record<string, unknown>
+}
+
 export enum TaskStatus {
   PLANNING = 'planning',
   IMPLEMENTING = 'implementing',
@@ -1853,6 +1864,34 @@ export class ApiClient {
       method: 'PUT',
       body: JSON.stringify({ content }),
     })
+  }
+
+  // Plugins
+  async listPlugins(): Promise<ClaudePlugin[]> {
+    return this.request<ClaudePlugin[]>('/api/plugins')
+  }
+
+  async getPluginDetails(id: string): Promise<{ details: string }> {
+    return this.request<{ details: string }>(`/api/plugins/${encodeURIComponent(id)}/details`)
+  }
+
+  async enablePlugin(id: string): Promise<void> {
+    return this.request<void>(`/api/plugins/${encodeURIComponent(id)}/enable`, { method: 'POST' })
+  }
+
+  async disablePlugin(id: string): Promise<void> {
+    return this.request<void>(`/api/plugins/${encodeURIComponent(id)}/disable`, { method: 'POST' })
+  }
+
+  async installPlugin(pluginId: string): Promise<ClaudePlugin> {
+    return this.request<ClaudePlugin>('/api/plugins', {
+      method: 'POST',
+      body: JSON.stringify({ plugin_id: pluginId }),
+    })
+  }
+
+  async uninstallPlugin(id: string): Promise<void> {
+    return this.request<void>(`/api/plugins/${encodeURIComponent(id)}`, { method: 'DELETE' })
   }
 }
 

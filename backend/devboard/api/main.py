@@ -34,6 +34,7 @@ from devboard.api.routers import (
     log_entries,
     mcp_servers,
     oauth,
+    plugins,
     projects,
     settings,
     tasks,
@@ -265,6 +266,7 @@ app.include_router(log_entries.router, prefix="/api/log-entries", tags=["log-ent
 app.include_router(executions.router, prefix="/api/executions", tags=["executions"])
 app.include_router(language_models.router, prefix="/api/language-models", tags=["language-models"])
 app.include_router(global_context.router, prefix="/api/global-context", tags=["global-context"])
+app.include_router(plugins.router, prefix="/api/plugins", tags=["plugins"])
 
 
 @app.get("/")

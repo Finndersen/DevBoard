@@ -87,6 +87,11 @@ export function useURLSync() {
       return { type: 'mcp-servers', entityId: 'main', title: 'MCP Servers' }
     }
 
+    // Plugins
+    if (pathname === '/plugins') {
+      return { type: 'plugins', entityId: 'main', title: 'Plugins' }
+    }
+
     // Claude Code
     if (pathname === '/claude-code') {
       return { type: 'claude-code', entityId: 'main', title: 'Claude Code' }
@@ -154,6 +159,9 @@ export function useURLSync() {
         break
       case 'mcp-servers':
         targetPath = '/mcp-servers'
+        break
+      case 'plugins':
+        targetPath = '/plugins'
         break
       case 'claude-code':
         targetPath = '/claude-code'

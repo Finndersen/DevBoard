@@ -110,3 +110,9 @@ export const initiativeColors = {
   icon: 'text-amber-500 dark:text-amber-400',
   badge: 'bg-amber-100 text-amber-800 dark:bg-amber-900/20 dark:text-amber-400',
 }
+
+// Selected row highlight (e.g. sidebar list items)
+export const selectionColors = {
+  rowBg: 'bg-blue-50 dark:bg-blue-900/30',
+  rowBorder: 'border-l-2 border-l-blue-500',
+}
