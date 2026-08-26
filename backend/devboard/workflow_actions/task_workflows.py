@@ -163,14 +163,15 @@ class ApproveAndMergeAction(TaskWorkflowAction):
     }
 
     @staticmethod
-    def _build_prompt(merge_method: str, changes_context: str) -> str:
+    def _build_prompt(merge_method: str, changes_context: str, rebase_note: str = "") -> str:
         commit_instruction = ApproveAndMergeAction._COMMIT_INSTRUCTIONS.get(
             merge_method,
             "If there are uncommitted changes, create appropriate commit(s) with clear commit messages first.",
         )
         git_status = wrap_system_message(f"## Git Status\n{changes_context}", "git_status")
         instructions = (
-            _FINALISATION_INSTRUCTIONS
+            (rebase_note if rebase_note else "")
+            + _FINALISATION_INSTRUCTIONS
             + f"\n\n{commit_instruction}"
             + "\n\nOnce all changes are committed, use the `merge_branch_and_finalise` tool to merge the feature branch and transition to finalisation. "
             + _CHANGE_SUMMARY_PROMPT_GUIDANCE
@@ -226,8 +227,7 @@ class ApproveAndMergeAction(TaskWorkflowAction):
         # Note: last_used_worktree_slot is accessed after workspace release but before reallocation;
         # reads are safe within the same request as reallocation requires another task to claim the slot.
         changes_context = await _get_task_changes_prompt_context(self.task)
-        prompt = self._build_prompt(self.task.codebase.merge_method, changes_context)
-        return rebase_note + prompt if rebase_note else prompt
+        return self._build_prompt(self.task.codebase.merge_method, changes_context, rebase_note)
 
 
 class ApproveAndCreatePRAction(TaskWorkflowAction):
@@ -257,14 +257,17 @@ When creating the PR:
 The PR will be created against the base branch and the task will transition to PR_OPEN status."""
 
     @staticmethod
-    def _build_prompt(merge_method: str, changes_context: str) -> str:
+    def _build_prompt(merge_method: str, changes_context: str, rebase_note: str = "") -> str:
         commit_instruction = ApproveAndCreatePRAction._COMMIT_INSTRUCTIONS.get(
             merge_method,
             'If there are uncommitted changes, create appropriate commit(s) using `git add -A && git commit -m "..."` with clear commit messages first.',
         )
         git_status = wrap_system_message(f"## Git Status\n{changes_context}", "git_status")
         instructions = (
-            _FINALISATION_INSTRUCTIONS + f"\n\n{commit_instruction}" + ApproveAndCreatePRAction._PR_INSTRUCTIONS
+            (rebase_note if rebase_note else "")
+            + _FINALISATION_INSTRUCTIONS
+            + f"\n\n{commit_instruction}"
+            + ApproveAndCreatePRAction._PR_INSTRUCTIONS
         )
         return git_status + "\n\n" + instructions
 
@@ -313,8 +316,7 @@ The PR will be created against the base branch and the task will transition to P
         # Note: last_used_worktree_slot is accessed after workspace release but before reallocation;
         # reads are safe within the same request as reallocation requires another task to claim the slot.
         changes_context = await _get_task_changes_prompt_context(self.task)
-        prompt = self._build_prompt(self.task.codebase.merge_method, changes_context)
-        return rebase_note + prompt if rebase_note else prompt
+        return self._build_prompt(self.task.codebase.merge_method, changes_context, rebase_note)
 
 
 class MergeAndFinaliseAction(TaskWorkflowAction):

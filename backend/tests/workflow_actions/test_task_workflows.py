@@ -343,7 +343,14 @@ class TestApproveAndMergeActionRun:
 
         assert result is not None
         assert "merge_branch_and_finalise" in result
-        assert "rebased" in result  # rebase note prepended
+        assert "rebased" in result  # rebase note included
+
+        # The git_status system_message must remain the leading block even with a rebase note present,
+        # since extract_system_messages only recognises system_message blocks anchored at the start.
+        blocks, remaining = extract_system_messages(result)
+        assert len(blocks) == 1
+        assert blocks[0].message_type == "git_status"
+        assert "rebased" in remaining
 
     @pytest.mark.asyncio
     async def test_returns_combined_conflict_and_merge_prompt(self, mock_task, mock_workspace_service_for_merge):
@@ -689,6 +696,13 @@ class TestApproveAndCreatePRActionRun:
         assert result is not None
         assert "create_pull_request" in result
         assert "rebased" in result
+
+        # The git_status system_message must remain the leading block even with a rebase note present,
+        # since extract_system_messages only recognises system_message blocks anchored at the start.
+        blocks, remaining = extract_system_messages(result)
+        assert len(blocks) == 1
+        assert blocks[0].message_type == "git_status"
+        assert "rebased" in remaining
 
     @pytest.mark.asyncio
     async def test_returns_combined_conflict_and_pr_prompt(self, mock_task, mock_workspace_service_for_merge):
