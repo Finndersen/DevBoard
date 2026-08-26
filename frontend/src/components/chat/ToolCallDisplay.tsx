@@ -49,7 +49,7 @@ function StandardToolCallDisplay({ toolCall, toolResult, isHighlighted = false, 
 
   // Extract conversation_id from DevBoard sub-agent tool results (investigate_codebase / review_code_changes)
   const devboardSubAgentInfo = useMemo(() => {
-    if (!['investigate_codebase', 'review_code_changes', 'execute_implementation_step'].includes(toolCall.tool_name) || !toolResult?.result_content) return null
+    if (!['investigate_codebase', 'review_code_changes', 'run_implementation_step_agent'].includes(toolCall.tool_name) || !toolResult?.result_content) return null
     try {
       const data = JSON.parse(toolResult.result_content)
       if (typeof data.conversation_id !== 'number') return null

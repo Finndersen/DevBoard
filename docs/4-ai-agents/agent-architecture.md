@@ -106,7 +106,7 @@ Roles define agent behavior independently of the execution engine, encapsulating
 **TaskImplementationRole** (Coordination Agent):
 - Purpose: Coordinate implementation by executing plan steps via sub-agents during IMPLEMENTATION phase
 - Context: Task specification, structured implementation plan with execution graph, codebase structure
-- Tools: `execute_implementation_step` (delegates to StepExecution sub-agent), `read_implementation_step_details`, `review_code_changes`, `create_task`, `investigate_codebase`, `search_code_structure`, plus code editing tools
+- Tools: `run_implementation_step_agent` (delegates to StepExecution sub-agent), `read_implementation_step_details`, `review_code_changes`, `create_task`, `investigate_codebase`, `search_code_structure`, plus code editing tools
 - Engine Support: INTERNAL or CLAUDE_CODE
 - Location: `backend/devboard/agents/roles/task_implementation.py`
 

@@ -11,9 +11,9 @@ from devboard.agents.exceptions import AgentInterruptedError
 from devboard.agents.language_models import ModelType
 from devboard.agents.tools.implementation_plan_tools import (
     StepInput,
-    create_execute_implementation_step_tool,
     create_get_implementation_plan_overview_tool,
     create_read_implementation_step_details_tool,
+    create_run_implementation_step_agent_tool,
 )
 from devboard.db.models.implementation_plan import (
     ImplementationPlan,
@@ -69,7 +69,7 @@ class TestReadImplementationStepDetailsTool:
 
 
 class TestExecuteImplementationStepStatusValidation:
-    """Tests for status validation in execute_implementation_step."""
+    """Tests for status validation in run_implementation_step_agent."""
 
     @pytest.fixture
     def mock_execution_manager(self) -> Mock:
@@ -78,7 +78,7 @@ class TestExecuteImplementationStepStatusValidation:
     @pytest.fixture
     def execute_step_tool(self, mock_task: Mock, mock_plan_service: Mock, mock_execution_manager: Mock) -> Mock:
         mock_task.implementation_plan_structured = Mock(spec=ImplementationPlan)
-        return create_execute_implementation_step_tool(
+        return create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),
@@ -171,7 +171,7 @@ class TestExecuteImplementationStepStatusValidation:
 
 
 class TestExecuteImplementationStepConversationFlow:
-    """Tests for conversation_id tracking in execute_implementation_step."""
+    """Tests for conversation_id tracking in run_implementation_step_agent."""
 
     @pytest.fixture
     def mock_agent_config_service(self) -> Mock:
@@ -195,7 +195,7 @@ class TestExecuteImplementationStepConversationFlow:
         mock_execution_manager: Mock,
     ) -> Mock:
         mock_task.implementation_plan_structured = Mock(spec=ImplementationPlan)
-        return create_execute_implementation_step_tool(
+        return create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=mock_agent_config_service,
@@ -360,7 +360,7 @@ class TestExecuteImplementationStepBroadcastEvent:
     ) -> Mock:
         mock_task.id = 5
         mock_task.implementation_plan_structured = Mock(spec=ImplementationPlan)
-        return create_execute_implementation_step_tool(
+        return create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),
@@ -432,12 +432,12 @@ class TestExecuteImplementationStepBroadcastEvent:
         # Wire conversation_repo to return the existing conversation
         # We need to reach the conversation_repo inside the tool's closure
         # The tool was created with Mock() for conversation_repo; set up get_by_id on mock_plan_service's repo
-        # Actually the conversation_repo is a separate Mock passed to create_execute_implementation_step_tool
+        # Actually the conversation_repo is a separate Mock passed to create_run_implementation_step_agent_tool
         # We need to inject it — easiest is to re-create the tool with a proper mock_conversation_repo
         mock_conversation_repo = Mock()
         mock_conversation_repo.get_by_id.return_value = existing_conv
 
-        tool_with_repo = create_execute_implementation_step_tool(
+        tool_with_repo = create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),
@@ -473,7 +473,7 @@ class TestExecuteImplementationStepBroadcastEvent:
         mock_execution_manager = Mock()
         mock_execution_manager.broadcast_event = AsyncMock()
 
-        tool = create_execute_implementation_step_tool(
+        tool = create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),
@@ -535,7 +535,7 @@ class TestStepInputModelType:
 
 
 class TestExecuteImplementationStepModelType:
-    """Tests that execute_implementation_step passes model_type to create_sub_agent_conversation."""
+    """Tests that run_implementation_step_agent passes model_type to create_sub_agent_conversation."""
 
     @pytest.fixture
     def mock_plan_service(self) -> Mock:
@@ -568,7 +568,7 @@ class TestExecuteImplementationStepModelType:
         mock_sub_agent_result.conversation_id = 42
         mock_execution_manager.run_sub_agent_execution = AsyncMock(return_value=mock_sub_agent_result)
 
-        tool = create_execute_implementation_step_tool(
+        tool = create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),
@@ -603,7 +603,7 @@ class TestExecuteImplementationStepModelType:
         mock_sub_agent_result.conversation_id = 42
         mock_execution_manager.run_sub_agent_execution = AsyncMock(return_value=mock_sub_agent_result)
 
-        tool = create_execute_implementation_step_tool(
+        tool = create_run_implementation_step_agent_tool(
             task=mock_task,
             plan_service=mock_plan_service,
             agent_config_service=Mock(),

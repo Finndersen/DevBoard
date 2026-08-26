@@ -301,7 +301,7 @@ def create_get_implementation_plan_overview_tool(
 # --- Implementation (Coordination) Agent Tools ---
 
 
-def create_execute_implementation_step_tool(
+def create_run_implementation_step_agent_tool(
     task: Task,
     plan_service: TaskImplementationPlanService,
     agent_config_service: AgentConfigService,
@@ -311,26 +311,31 @@ def create_execute_implementation_step_tool(
     execution_manager: ConversationExecutionManager,
     task_git_service: TaskGitService | None = None,
 ) -> Tool:
-    async def execute_implementation_step(
+    async def run_implementation_step_agent(
         step_number: int,
         force_run: bool = False,
         notes: str | None = None,
     ) -> str:
-        """Execute a specific implementation step by delegating to a step execution sub-agent.
+        """Start or resume the dedicated sub-agent for a specific implementation plan step.
+
+        Each step has its own persistent sub-agent conversation. The first call starts it. Calling
+        this again on the SAME step — including after it reaches 'complete' (pass force_run=True) —
+        RESUMES that same conversation rather than starting fresh, so the sub-agent retains full
+        context of what it already did. This is the standard way to send a step's agent follow-up
+        work: e.g. addressing code review or validation findings that trace back to that step. Use
+        `notes` to describe what to fix or what has changed since the last run.
 
         The step must be in 'pending', 'running' (if no active execution), 'failed', or 'interrupted' status
-        and all its dependency steps must be 'complete'. Failed, interrupted, or stale-running steps resume
-        the existing conversation so the sub-agent retains full prior context. Use `notes` to describe
-        what has changed since the last run or what to do differently.
+        and all its dependency steps must be 'complete'.
 
         Args:
-            step_number: The step number to execute
-            force_run: If True, skip status and dependency validation. Use to recover plans stuck
-                in an inconsistent state (e.g. step left in 'running' after a crash), bypass a
-                failed dependency, or re-run a 'complete' step (e.g. soft failure where the agent
-                reported it could not complete, or re-doing a code review after making changes).
-            notes: Optional guidance for the execution agent. When re-running a step, describe
-                what has changed since the last attempt or what to do differently.
+            step_number: The step number to run or resume
+            force_run: If True, skip status and dependency validation. Use to resume a 'complete'
+                step (e.g. to address review/validation feedback), or to recover plans stuck in an
+                inconsistent state (e.g. step left in 'running' after a crash, or bypass a failed
+                dependency).
+            notes: Optional guidance for the step's agent. When resuming, describe what to fix or
+                what has changed since the last attempt.
 
         Returns:
             JSON string with the step execution outcome and conversation_id
@@ -476,6 +481,6 @@ def create_execute_implementation_step_tool(
             raise ModelRetry(f"Step {step_number} failed: {e}") from e
 
     return Tool(
-        function=execute_implementation_step,  # ty:ignore[invalid-argument-type]
-        name="execute_implementation_step",
+        function=run_implementation_step_agent,  # ty:ignore[invalid-argument-type]
+        name="run_implementation_step_agent",
     )  # ty:ignore[invalid-return-type]

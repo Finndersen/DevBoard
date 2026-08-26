@@ -168,10 +168,10 @@ export function getToolDisplayLabel(
       return { toolName: cleanedName }
     }
 
-    case 'execute_implementation_step': {
+    case 'run_implementation_step_agent': {
       const stepNumber = args.step_number as number | undefined
       if (stepNumber != null) {
-        return { toolName: 'execute_implementation_step', details: `Step ${stepNumber}` }
+        return { toolName: 'run_implementation_step_agent', details: `Step ${stepNumber}` }
       }
       return { toolName: cleanedName }
     }

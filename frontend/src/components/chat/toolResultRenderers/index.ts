@@ -36,7 +36,7 @@ const richResultRenderers: Record<string, RichResultRenderer> = {
   create_task: CreateTaskResultRenderer,
   edit_task: EditTaskResultRenderer,
   investigate_codebase: SubAgentResultRenderer,
-  execute_implementation_step: SubAgentResultRenderer,
+  run_implementation_step_agent: SubAgentResultRenderer,
   review_code_changes: SubAgentResultRenderer,
 }
 

@@ -94,7 +94,7 @@ class BeginImplementationAction(TaskWorkflowAction):
 
     KEY = "task.begin_implementation"
 
-    PROMPT_TEMPLATE = "The implementation plan has been approved. Review the plan and begin execution — use `execute_implementation_step` to run each step, consulting the execution graph above to identify steps that can run in parallel."
+    PROMPT_TEMPLATE = "The implementation plan has been approved. Review the plan and begin execution — use `run_implementation_step_agent` to run each step, consulting the execution graph above to identify steps that can run in parallel."
 
     @classmethod
     def is_available(cls, task: Task) -> bool:

@@ -110,7 +110,7 @@ The structured plan format is automatically selected when `task.implementation_p
 | Agent Role | `include_step_outcomes` | `include_project_specification` | `pr_status_content` | Notes |
 |---|---|---|---|---|
 | TaskPlanningRole | `False` | `True` | — | Steps haven't been executed yet; use `read_implementation_step_details` tool for step details on demand |
-| TaskImplementationRole | `False` | `True` | — | Gets outcomes from `execute_implementation_step` return values; use `read_implementation_step_details` for step details on demand |
+| TaskImplementationRole | `False` | `True` | — | Gets outcomes from `run_implementation_step_agent` return values; use `read_implementation_step_details` for step details on demand |
 | StepExecutionRole | `True` | `True` | — | Needs prior step outcomes for context continuity |
 | CodeReviewRole | `True` | `True` | — | Understanding step results helps assess implementation intent |
 | TaskPRReviewRole | `True` | `True` | PR status string | Understanding step results helps respond to PR feedback |

@@ -317,7 +317,7 @@ def create_code_review_tool(
 
         ONLY use this tool when explicitly asked to perform a code review. Do NOT use it proactively
         or as part of standard implementation workflow — code review plan steps are handled
-        automatically via `execute_implementation_step`.
+        automatically via `run_implementation_step_agent`.
 
         The review agent will evaluate:
         - Alignment with the task specification and implementation plan

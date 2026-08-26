@@ -451,7 +451,7 @@ class TestBeginImplementationActionRun:
 
         assert result is not None
         assert "The implementation plan has been approved" in result
-        assert "execute_implementation_step" in result
+        assert "run_implementation_step_agent" in result
 
 
 class TestRebaseTaskBranchAction:

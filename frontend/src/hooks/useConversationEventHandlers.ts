@@ -72,7 +72,7 @@ export function useEventHandlerRegistryForStream(): EventHandlerRegistry | undef
  *
  * @example
  * useToolCallHandler((toolName, toolCall) => {
- *   if (toolName.includes('execute_implementation_step')) {
+ *   if (toolName.includes('run_implementation_step_agent')) {
  *     const stepNumber = toolCall.tool_args?.step_number
  *     if (typeof stepNumber === 'number') {
  *       markStepRunning(stepNumber)

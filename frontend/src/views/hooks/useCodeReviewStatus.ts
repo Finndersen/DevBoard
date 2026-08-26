@@ -21,14 +21,14 @@ export function useCodeReviewStatus(conversationId: number | null): { status: Co
       }
     }
 
-    // Find the latest successful review_code_changes or execute_implementation_step (code_review) tool result
+    // Find the latest successful review_code_changes or run_implementation_step_agent (code_review) tool result
     let latestReviewTimestamp: string | null = null
     for (const event of messages) {
       if (event.event_type === 'tool_result') {
         const toolResult = event as ToolResult
         const toolName = toolCallNames.get(toolResult.tool_call_id) ?? ''
         const isDirectReview = toolName === 'review_code_changes'
-        const isStepReview = toolName === 'execute_implementation_step' && (() => {
+        const isStepReview = toolName === 'run_implementation_step_agent' && (() => {
           try {
             return JSON.parse(toolResult.result_content)?.step_type === 'code_review'
           } catch {

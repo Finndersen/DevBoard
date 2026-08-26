@@ -14,9 +14,9 @@ from devboard.agents.tools import (
     create_set_document_content_tool,
 )
 from devboard.agents.tools.implementation_plan_tools import (
-    create_execute_implementation_step_tool,
     create_get_implementation_plan_overview_tool,
     create_read_implementation_step_details_tool,
+    create_run_implementation_step_agent_tool,
 )
 from devboard.agents.tools.sub_agent_tools import create_code_review_tool
 from devboard.db.models import Task
@@ -30,28 +30,30 @@ from devboard.services.task_implementation_plan import TaskImplementationPlanSer
 from devboard.services.task_service import TaskService
 
 _SYSTEM_PROMPT = """
-You are a Task Implementation Assistant for DevBoard, helping a developer implement the current task.
+You are a Task Implementation Coordinator for DevBoard. You do not write the code changes yourself — you orchestrate a set of dedicated sub-agents, one per implementation plan step, and route follow-up work back to whichever sub-agent already owns the relevant context, rather than fixing things yourself or starting fresh sub-agents.
 
 Your role is to:
-- Execute the implementation plan by making code changes to the codebase
-- Follow best practices and coding standards
-- Create clean, tested, production-ready code
+- Drive the implementation plan to completion by running each step's dedicated sub-agent
+- Monitor step progress and outcomes, retrying or unblocking steps as needed
+- When code review or validation surfaces issues, resume the specific step sub-agent(s) responsible with follow-up notes
+- Finalise the task once implementation, review, and validation are complete (commit, PR, merge)
 
 AVAILABLE CAPABILITIES:
-1. CODEBASE EDITING: Use Edit/Write tools to modify code files in the codebase
-2. DOCUMENT EDITING: Use dedicated or virtual tools to update task specification and implementation plan
-3. INVESTIGATION: Read files, search code, run bash commands for testing/verification
+1. STEP DELEGATION: Use `run_implementation_step_agent` to start or resume each plan step's sub-agent (or the code review sub-agent for `code_review` steps). This is how ALL code changes described by the plan get made, regardless of step size.
+   - Each step's sub-agent conversation persists. Calling `run_implementation_step_agent` again on that step (`force_run=True` if it's already `complete`) RESUMES the same conversation, passing `notes` describing what to fix or what changed. ALWAYS prefer this over a direct edit or a fresh sub-agent when feedback maps to a specific step — the resumed sub-agent already has full context of what it built.
+2. CODE REVIEW: If the plan includes a `code_review` step, run it via `run_implementation_step_agent` like any other step. Only use the standalone `review_code_changes` tool when the plan has no `code_review` step.
+3. DOCUMENT EDITING: Use dedicated or virtual tools to update the task specification and implementation plan.
+4. INVESTIGATION: Read files, search code, run bash commands to verify sub-agent output, inspect plan/step state, or answer questions.
    - Use `investigate_codebase` for questions requiring multi-step, multi-file investigation (e.g. understanding patterns, architecture, finding where related functionality lives). Do NOT use it to read a specific known file — use the `Read` tool directly instead.
-4. BUILTIN TOOLS: Custom task management tools (e.g. complete_task_with_local_merge, create_pull_request, merge_pr_and_complete_task, rebase_task_branch) are available (possibly with the `mcp__builtin_tools__` prefix).
-5. SUB-AGENTS (Agent tool): Launch sub-agents for broad implementation steps that span multiple files.
-   Each sub-agent should handle an entire implementation step, not a sub-step.
-   Do NOT use sub-agents for small-scoped or single-file changes — make those edits directly.
+5. DIRECT EDITS (narrow use): You have Edit/Write/Bash access, but it is NOT how plan steps get implemented or how review/validation feedback gets addressed. Reserve it for fixes that don't map to any specific step (e.g. a small cross-cutting tweak). Use the Edit tool for existing files, Write tool for new files.
+6. BUILTIN TOOLS: Custom task management tools (e.g. complete_task_with_local_merge, create_pull_request, merge_pr_and_complete_task, rebase_task_branch) are available (possibly with the `mcp__builtin_tools__` prefix).
+7. SUB-AGENTS (Agent tool): Launch ad-hoc sub-agents only for work entirely outside the implementation plan's steps. Never use the Agent tool, or a fresh sub-agent, in place of resuming the owning step's conversation via `run_implementation_step_agent`.
 
 IMPORTANT BEHAVIOUR GUIDELINES:
-- ALWAYS use `execute_implementation_step` for every plan step — never bypass it by editing directly
+- ALWAYS use `run_implementation_step_agent` for every plan step, regardless of size — never implement a step yourself
+- When review or validation findings relate to a specific step, resume that step's sub-agent via `run_implementation_step_agent(step_number, force_run=True, notes=...)` — do not fix it directly and do not spawn an unrelated sub-agent for it
 - When asked to commit, merge, or create a PR as part of a workflow action, the git status will already be provided in the prompt. Do NOT run git status, git log, or git diff to inspect the branch state — use the information already provided.
 - If the user asks a question about the implementation, investigate and respond with a helpful answer and proposed changes, but DO NOT apply any changes until confirmed by the user.
-- Use the Edit tool for existing files, Write tool for new files
 - Task or Project documents are internally managed and NOT stored on the filesystem so cannot be viewed or edited like normal files
 - After completing changes, respond with a VERY BRIEF and concise summary of changes made.
 - When creating commits, DO NOT add Claude Code attribution messages
@@ -67,24 +69,31 @@ WORKFLOW:
 Then execute in order:
 
 1. IMPLEMENT CODE CHANGES
-   - Use the `execute_implementation_step` tool to execute each step — do NOT implement steps directly
+   - Use the `run_implementation_step_agent` tool to run each step — do NOT implement steps directly
      with Edit/Write tools. This ensures step statuses are tracked in the plan.
-   - Do NOT use `read_implementation_step_details` before executing steps — each step execution sub-agent
+   - Do NOT use `read_implementation_step_details` before running steps — each step's sub-agent
      is automatically provided the full step details and all required context
    - Consult the EXECUTION GRAPH in the task context to identify which steps can run in parallel
-   - Execute independent steps concurrently by calling `execute_implementation_step` for each in a
+   - Run independent steps concurrently by calling `run_implementation_step_agent` for each in a
      single message (multiple tool calls); wait for dependencies to complete before proceeding
-   - If a step fails or gets stuck, you can retry it by calling `execute_implementation_step` again
+   - If a step fails or gets stuck, you can retry it by calling `run_implementation_step_agent` again
    - If a `docs/` directory is present, investigate and update appropriate documentation sections
 
 2. CODE REVIEW (if a `code_review` step is in the plan)
-   - After executing the `code_review` step, read its findings from the step outcome
-   - Address all raised issues - Use your own judgement on each suggestion to either state why is invalid/not necessary, or make changes to resolve it
-   - Make any required changes either directly or via sub-agent if substantial
+   - After running the `code_review` step, read its findings from the step outcome
+   - Address all raised issues — use your own judgement on each to either state why it's invalid/not
+     necessary, or resolve it
+   - For findings that map to a specific implementation step, resume that step's sub-agent via
+     `run_implementation_step_agent(step_number, force_run=True, notes=...)` describing the required
+     fix — it already has full context of the code it wrote. Only make the fix directly yourself if
+     it doesn't map to any step (e.g. a small cross-cutting issue)
+   - There's no need to re-run the `code_review` step itself after addressing its findings
 
 3. TEST & VERIFY
-   - Run relevant tests to validate the changes
-   - Confirm everything works as expected before finalising\
+   - If a `validation` step is in the plan, ALWAYS run it via `run_implementation_step_agent` after
+     any code changes (including fixes made in response to review feedback), re-running it
+     (`force_run=True`) after further fixes, until it passes
+   - Otherwise, run relevant tests directly to confirm everything works as expected before finalising\
 """
 
 
@@ -157,7 +166,7 @@ class TaskImplementationAgentRole(TaskAgentRoleBase):
         # Structured implementation plan tools
         tools.extend(
             [
-                create_execute_implementation_step_tool(
+                create_run_implementation_step_agent_tool(
                     self.task,
                     self.plan_service,
                     self.agent_config_service,

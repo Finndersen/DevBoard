@@ -82,7 +82,7 @@ export function useTaskEventHandlers({
       toolName.includes('edit_implementation_step') ||
       toolName.includes('remove_implementation_step') ||
       toolName.includes('edit_implementation_plan_overview') ||
-      toolName.includes('execute_implementation_step')
+      toolName.includes('run_implementation_step_agent')
     ) {
       try {
         await refetchStructuredPlan()
@@ -93,7 +93,7 @@ export function useTaskEventHandlers({
       }
     }
 
-    if (toolName.includes('execute_implementation_step') && task?.codebase_id) {
+    if (toolName.includes('run_implementation_step_agent') && task?.codebase_id) {
       if (diffRefreshTimeoutRef.current) {
         clearTimeout(diffRefreshTimeoutRef.current)
       }

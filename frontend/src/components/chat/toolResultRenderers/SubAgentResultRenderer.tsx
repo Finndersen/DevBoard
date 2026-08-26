@@ -1,5 +1,5 @@
 /**
- * Rich renderer for investigate_codebase and execute_implementation_step tool results.
+ * Rich renderer for investigate_codebase and run_implementation_step_agent tool results.
  * Renders the result field as formatted markdown and displays conversation_id as metadata.
  */
 
