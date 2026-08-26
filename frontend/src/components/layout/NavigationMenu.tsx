@@ -13,7 +13,6 @@ import {
   ChevronRightIcon,
   PlusIcon,
   CpuChipIcon,
-  CubeIcon,
 } from '@heroicons/react/24/outline'
 import { useUIStore } from '../../stores/uiStore'
 import { useActiveAgentRuns } from '../../hooks/useActiveAgentRuns'
@@ -32,7 +31,6 @@ const navigationSections: NavigationSection[] = [
   { icon: CpuChipIcon, label: 'Agents', route: '/background-agents' },
   { icon: CodeBracketIcon, label: 'Codebases', route: '/codebases' },
   { icon: PuzzlePieceIcon, label: 'MCP Servers', route: '/mcp-servers' },
-  { icon: CubeIcon, label: 'Plugins', route: '/plugins' },
   { icon: CommandLineIcon, label: 'Claude Code', route: '/claude-code' },
   { icon: Cog6ToothIcon, label: 'Settings', route: '/settings' },
 ]

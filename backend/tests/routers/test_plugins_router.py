@@ -96,6 +96,20 @@ class TestListPluginsEndpoint:
         assert response.status_code == 200
         assert response.json() == []
 
+    def test_returns_500_when_interface_raises(self, client):
+        """A CLI/parsing failure must surface as an error, not look like an empty list."""
+        mock = _mock_interface()
+        mock.list_plugins.side_effect = PluginOperationError("Failed to parse plugin list output")
+        app.dependency_overrides[_get_plugin_interface] = lambda: mock
+
+        try:
+            response = client.get("/api/plugins/")
+        finally:
+            app.dependency_overrides.pop(_get_plugin_interface, None)
+
+        assert response.status_code == 500
+        assert response.json()["detail"] == "Failed to parse plugin list output"
+
     def test_returns_disabled_badge_for_disabled_plugin(self, client):
         """Disabled plugin has enabled=False."""
         plugin = _make_plugin(enabled=False)

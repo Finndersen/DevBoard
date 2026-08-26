@@ -26,7 +26,10 @@ async def list_plugins(
     interface: ClaudePluginInterface = Depends(_get_plugin_interface),
 ) -> list[ClaudePlugin]:
     """List all installed plugins."""
-    return await interface.list_plugins()
+    try:
+        return await interface.list_plugins()
+    except PluginOperationError as e:
+        raise HTTPException(status_code=500, detail=e.message) from e
 
 
 @router.get("/{plugin_id}/details")
@@ -57,7 +60,10 @@ async def install_plugin(
         await interface.install_plugin(body.plugin_id)
     except PluginOperationError as e:
         raise HTTPException(status_code=400, detail=e.message) from e
-    plugins = await interface.list_plugins()
+    try:
+        plugins = await interface.list_plugins()
+    except PluginOperationError as e:
+        raise HTTPException(status_code=500, detail=e.message) from e
     plugin = next((p for p in plugins if p.id == body.plugin_id), None)
     if plugin is None:
         raise HTTPException(status_code=500, detail="Plugin installed but not found in plugin list")

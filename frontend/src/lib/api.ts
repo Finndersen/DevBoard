@@ -4,8 +4,8 @@ export interface ClaudePlugin {
   scope: string
   enabled: boolean
   install_path: string
-  installed_at: string
-  last_updated: string
+  installed_at: string | null
+  last_updated: string | null
   mcp_servers?: Record<string, unknown>
 }
 

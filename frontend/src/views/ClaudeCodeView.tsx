@@ -1,18 +1,20 @@
 import { useCallback } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CommandLineIcon, QueueListIcon, ServerStackIcon } from '@heroicons/react/24/outline'
+import { CommandLineIcon, CubeIcon, QueueListIcon, ServerStackIcon } from '@heroicons/react/24/outline'
 import type { ForwardRefExoticComponent, SVGProps, RefAttributes } from 'react'
 import SessionsTab from '../components/claude-code/SessionsTab'
 import McpServersTab from '../components/claude-code/McpServersTab'
+import PluginsTab from '../components/claude-code/PluginsTab'
 import ViewHeader from '../components/layout/ViewHeader'
 
-type ClaudeCodeTab = 'session-viewer' | 'mcp-servers'
+type ClaudeCodeTab = 'session-viewer' | 'mcp-servers' | 'plugins'
 
-const VALID_TABS: ClaudeCodeTab[] = ['session-viewer', 'mcp-servers']
+const VALID_TABS: ClaudeCodeTab[] = ['session-viewer', 'mcp-servers', 'plugins']
 
 const TAB_CONFIG: Record<ClaudeCodeTab, { label: string; icon: ForwardRefExoticComponent<SVGProps<SVGSVGElement> & RefAttributes<SVGSVGElement>> }> = {
   'session-viewer': { label: 'Session Viewer', icon: QueueListIcon },
   'mcp-servers': { label: 'MCP Servers', icon: ServerStackIcon },
+  'plugins': { label: 'Plugins', icon: CubeIcon },
 }
 
 export default function ClaudeCodeView() {
@@ -54,6 +56,7 @@ export default function ClaudeCodeView() {
       <div className="flex-1 overflow-hidden">
         {activeTab === 'session-viewer' && <SessionsTab />}
         {activeTab === 'mcp-servers' && <McpServersTab />}
+        {activeTab === 'plugins' && <PluginsTab />}
       </div>
     </div>
   )

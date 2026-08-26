@@ -1,16 +1,15 @@
 import { useState, useEffect, useCallback } from 'react'
 import { CubeIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { Button, Alert } from '../components/ui'
-import { PluginList } from '../components/plugins/PluginList'
-import { PluginDetail } from '../components/plugins/PluginDetail'
-import { InstallPluginDialog } from '../components/plugins/InstallPluginDialog'
-import { PluginDetailsModal } from '../components/plugins/PluginDetailsModal'
-import { textColors, loadingSpinner } from '../styles/designSystem'
-import { apiClient } from '../lib/api'
-import type { ClaudePlugin } from '../lib/api'
-import ViewHeader from '../components/layout/ViewHeader'
+import { Button, Alert } from '../ui'
+import { PluginList } from '../plugins/PluginList'
+import { PluginDetail } from '../plugins/PluginDetail'
+import { InstallPluginDialog } from '../plugins/InstallPluginDialog'
+import { PluginDetailsModal } from '../plugins/PluginDetailsModal'
+import { textColors, loadingSpinner } from '../../styles/designSystem'
+import { apiClient } from '../../lib/api'
+import type { ClaudePlugin } from '../../lib/api'
 
-export default function PluginsView() {
+export default function PluginsTab() {
   const [plugins, setPlugins] = useState<ClaudePlugin[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -139,24 +138,21 @@ export default function PluginsView() {
   }
 
   return (
-    <div className="h-full flex flex-col">
-      <ViewHeader
-        icon={CubeIcon}
-        title="Plugins"
-        actions={
-          <Button onClick={() => setIsInstallOpen(true)} icon={<PlusIcon className="w-4 h-4" />}>
-            Install
-          </Button>
-        }
-      />
+    <div className="flex flex-col h-full overflow-hidden p-6">
+      <div className="flex items-center justify-between mb-4 shrink-0">
+        <h3 className={`text-base font-semibold ${textColors.primary}`}>Plugins</h3>
+        <Button onClick={() => setIsInstallOpen(true)} icon={<PlusIcon className="w-4 h-4" />}>
+          Install
+        </Button>
+      </div>
 
       {error && (
-        <div className="mx-6 mt-4">
+        <div className="mb-4 shrink-0">
           <Alert variant="error">{error}</Alert>
         </div>
       )}
 
-      <div className="flex-1 flex overflow-hidden">
+      <div className="flex-1 flex overflow-hidden -mx-6 border-t border-gray-200 dark:border-white/[0.08]">
         {/* Left panel — plugin list */}
         <div className="w-64 border-r border-gray-200 dark:border-white/[0.08] overflow-y-auto bg-gray-50 dark:bg-gray-900">
           {loading ? (

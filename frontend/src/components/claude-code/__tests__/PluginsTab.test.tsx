@@ -1,10 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { screen, waitFor, fireEvent } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
-import { render } from '../../test/utils'
-import { server } from '../../test/setup'
-import type { ClaudePlugin } from '../../lib/api'
-import PluginsView from '../Plugins'
+import { render } from '../../../test/utils'
+import { server } from '../../../test/setup'
+import type { ClaudePlugin } from '../../../lib/api'
+import PluginsTab from '../PluginsTab'
 
 const mockPlugins: ClaudePlugin[] = [
   {
@@ -54,10 +54,10 @@ function setupHandlers(plugins: ClaudePlugin[] = mockPlugins) {
 }
 
 function renderView() {
-  return render(<PluginsView />)
+  return render(<PluginsTab />)
 }
 
-describe('PluginsView', () => {
+describe('PluginsTab', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     setupHandlers()
@@ -220,5 +220,25 @@ describe('PluginsView', () => {
     await waitFor(() => {
       expect(screen.getByRole('alert')).toBeInTheDocument()
     })
+  })
+
+  it('renders "Unknown" instead of crashing for a plugin with no install/update timestamps', async () => {
+    setupHandlers([
+      {
+        id: 'superset@skills-dir',
+        version: '0.3.0',
+        scope: 'user',
+        enabled: true,
+        install_path: '~/.claude/skills/superset',
+        installed_at: null,
+        last_updated: null,
+      },
+    ])
+    renderView()
+
+    await waitFor(() => {
+      expect(screen.getByText('superset@skills-dir')).toBeInTheDocument()
+    })
+    expect(screen.getAllByText('Unknown')).toHaveLength(2)
   })
 })

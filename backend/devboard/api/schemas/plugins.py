@@ -12,6 +12,6 @@ class ClaudePlugin(BaseModel):
     scope: str
     enabled: bool
     install_path: str
-    installed_at: datetime
-    last_updated: datetime
+    installed_at: datetime | None = None
+    last_updated: datetime | None = None
     mcp_servers: dict[str, Any] | None = None
