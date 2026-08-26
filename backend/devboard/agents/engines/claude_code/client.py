@@ -19,7 +19,7 @@ from claude_agent_sdk import (
     create_sdk_mcp_server,
     tool,
 )
-from claude_agent_sdk.types import McpSdkServerConfig, SandboxSettings, SystemPromptPreset
+from claude_agent_sdk.types import McpSdkServerConfig, SystemPromptPreset
 from claude_interactive_sdk import ClaudeInteractiveClient
 from mcp.types import ToolAnnotations
 from pydantic import BaseModel, ValidationError
@@ -108,7 +108,6 @@ class ClaudeClient:
         model: str | None = None,
         cwd: str | None = None,
         load_settings: bool = True,
-        sandbox_enabled: bool = True,
         additional_write_dirs: list[str] | None = None,
         output_model: type[BaseModel] | None = None,
         effort: Literal["low", "medium", "high", "max"] | None = None,
@@ -126,7 +125,6 @@ class ClaudeClient:
             model: Optional model to use (e.g., "claude-sonnet-4-5-20250929")
             cwd: Optional working directory for Claude Code operations
             load_settings: Whether to load local, project and user-level .settings.json and CLAUDE.md files
-            sandbox_enabled: Whether to enable OS-level sandboxing for bash commands (default: True)
             additional_write_dirs: Optional list of additional directories to grant write access via Edit tool rules
             output_model: Optional Pydantic model class for structured output. The JSON schema is derived
                 from the model and used to request structured output from Claude. The response is validated
@@ -201,7 +199,6 @@ class ClaudeClient:
             env=env_vars,
             extra_args={"strict-mcp-config": None} if not load_extra_mcp_servers else {},
             stderr=lambda line: logfire.warning("Claude CLI stderr: {line}", line=line),
-            sandbox=SandboxSettings(enabled=True, allowUnsandboxedCommands=False) if sandbox_enabled else None,  # type: ignore[misc]
             output_format=output_format,
             effort=effort,
         )
