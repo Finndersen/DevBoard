@@ -119,8 +119,8 @@ Roles define agent behavior independently of the execution engine, encapsulating
 
 **TaskPRReviewRole**:
 - Purpose: Manage tasks in PR_OPEN state, handle PR feedback and code changes
-- Context: Task specification, implementation plan, PR status
-- Tools: `create_task`, `get_pr_feedback`, `merge_pr_and_complete_task`
+- Context: Task specification, implementation plan (with step outcomes), PR status
+- Tools: `create_task`, `get_pr_status`, `get_pr_feedback`, `run_implementation_step_agent` (resumes the implementation step sub-agent that wrote the affected code, for feedback traceable to a step), `merge_pr_and_complete_task`, plus direct code editing tools for feedback that doesn't map to any step
 - Engine Support: CLAUDE_CODE
 - Location: `backend/devboard/agents/roles/task_pr_review.py`
 

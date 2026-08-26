@@ -76,7 +76,7 @@ Enables agents to generate rich visualizations like dashboards, charts, styled t
 
 **review_code_changes**: Performs a comprehensive code review of all task changes via a `CodeReviewAgentRole` sub-agent. No approval. No params (context assembled from captured task). Used by: TaskImplementationRole. Evaluates plan alignment, code quality, architecture, test coverage, edge cases, and cross-component impact. Returns JSON `{"result": ..., "session_id": null}`.
 
-**run_implementation_step_agent**: Starts or resumes a single implementation plan step's dedicated `StepExecutionAgentRole` sub-agent conversation. No approval. Params: `step_number` (int), `force_run` (bool, optional), `notes` (str, optional). Validates step is `pending` or `failed` and all dependency steps are `complete`. Failed/interrupted steps resume their existing conversation automatically; `force_run=True` resumes a `complete` step (e.g. to address review/validation feedback) or bypasses status/dependency validation for recovery scenarios. Sets step status to `running`, invokes the sub-agent with step details, dependency outcomes, and any `notes` as context, then updates status to `complete`/`failed` with outcome. Used by: TaskImplementationRole.
+**run_implementation_step_agent**: Starts or resumes a single implementation plan step's dedicated `StepExecutionAgentRole` sub-agent conversation. No approval. Params: `step_number` (int), `force_run` (bool, optional), `notes` (str, optional). Validates step is `pending` or `failed` and all dependency steps are `complete`. Failed/interrupted steps resume their existing conversation automatically; `force_run=True` resumes a `complete` step (e.g. to address review/validation feedback) or bypasses status/dependency validation for recovery scenarios. Sets step status to `running`, invokes the sub-agent with step details, dependency outcomes, and any `notes` as context, then updates status to `complete`/`failed` with outcome. Used by: TaskImplementationRole, TaskPRReviewRole (to resume a step's sub-agent when addressing PR review feedback that traces back to that step).
 
 ### Shell Commands
 
@@ -151,7 +151,7 @@ Enables agents to generate rich visualizations like dashboards, charts, styled t
 
 **StepExecutionRole**: search_codebase, read_codebase_files (plus Claude Code engine builtins: Read, Edit, Write, Bash, Grep, Glob, etc.)
 
-**TaskPRReviewRole**: create_task, get_pr_feedback, merge_pr_and_complete_task, view_codebase_details, update_codebase
+**TaskPRReviewRole**: create_task, get_pr_status, get_pr_feedback, run_implementation_step_agent, merge_pr_and_complete_task, view_codebase_details, update_codebase
 
 ## MCP Tool Integration
 

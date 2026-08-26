@@ -100,6 +100,7 @@ async def create_agent_role_for_conversation(
                     conversation_repo=conversation_repo,
                     agent_config_service=agent_config_service,
                     conversation_id=parent_conversation_id,
+                    plan_service=plan_service,
                 )
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e)) from e

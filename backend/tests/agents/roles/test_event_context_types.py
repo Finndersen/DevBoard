@@ -55,6 +55,7 @@ def _make_task_pr_review_role() -> TaskPRReviewAgentRole:
         conversation_repo=Mock(),
         agent_config_service=Mock(),
         conversation_id=None,
+        plan_service=Mock(),
     )
 
 

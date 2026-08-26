@@ -9,6 +9,7 @@ from devboard.agents.roles.task_pr_review import TaskPRReviewAgentRole
 from devboard.db.models.task import TaskStatus
 from devboard.db.repositories import ConversationRepository
 from devboard.integrations.github import GitHubIntegration
+from devboard.services.task_implementation_plan import TaskImplementationPlanService
 from devboard.services.task_service import TaskService
 from tests.conftest import create_mock_task
 
@@ -16,9 +17,13 @@ from tests.conftest import create_mock_task
 @pytest.fixture(autouse=True)
 def mock_get_execution_manager():
     """Patch get_execution_manager so role tests don't require app lifespan."""
-    with patch("devboard.agents.roles.task_base.get_execution_manager") as mock:
-        mock.return_value = Mock()
-        yield mock
+    with (
+        patch("devboard.agents.roles.task_base.get_execution_manager") as mock_base,
+        patch("devboard.agents.roles.task_pr_review.get_execution_manager") as mock_pr_review,
+    ):
+        mock_base.return_value = Mock()
+        mock_pr_review.return_value = Mock()
+        yield mock_base
 
 
 def create_mock_pr_task(task_id: int = 1) -> Mock:
@@ -62,8 +67,18 @@ class TestTaskPRReviewAgentRole:
         return repo
 
     @pytest.fixture
+    def mock_plan_service(self):
+        return Mock(spec=TaskImplementationPlanService)
+
+    @pytest.fixture
     def role(
-        self, mock_task, mock_task_service, mock_github_integration, mock_agent_config_service, mock_conversation_repo
+        self,
+        mock_task,
+        mock_task_service,
+        mock_github_integration,
+        mock_agent_config_service,
+        mock_conversation_repo,
+        mock_plan_service,
     ):
         return TaskPRReviewAgentRole(
             task=mock_task,
@@ -73,6 +88,7 @@ class TestTaskPRReviewAgentRole:
             conversation_repo=mock_conversation_repo,
             agent_config_service=mock_agent_config_service,
             conversation_id=123,
+            plan_service=mock_plan_service,
         )
 
     def test_role_initialization(self, role, mock_task):
@@ -82,7 +98,12 @@ class TestTaskPRReviewAgentRole:
         assert role.conversation_id == 123
 
     def test_validation_requires_pr_number(
-        self, mock_task_service, mock_github_integration, mock_agent_config_service, mock_conversation_repo
+        self,
+        mock_task_service,
+        mock_github_integration,
+        mock_agent_config_service,
+        mock_conversation_repo,
+        mock_plan_service,
     ):
         """Test that role raises ValueError when task has no PR number."""
         task = create_mock_pr_task()
@@ -97,10 +118,16 @@ class TestTaskPRReviewAgentRole:
                 conversation_repo=mock_conversation_repo,
                 agent_config_service=mock_agent_config_service,
                 conversation_id=None,
+                plan_service=mock_plan_service,
             )
 
     def test_validation_requires_repository_url(
-        self, mock_task_service, mock_github_integration, mock_agent_config_service, mock_conversation_repo
+        self,
+        mock_task_service,
+        mock_github_integration,
+        mock_agent_config_service,
+        mock_conversation_repo,
+        mock_plan_service,
     ):
         """Test that role raises ValueError when codebase has no repository_url."""
         task = create_mock_pr_task()
@@ -115,6 +142,7 @@ class TestTaskPRReviewAgentRole:
                 conversation_repo=mock_conversation_repo,
                 agent_config_service=mock_agent_config_service,
                 conversation_id=None,
+                plan_service=mock_plan_service,
             )
 
     def test_get_tools_includes_common_task_tools(self, role):
@@ -136,14 +164,27 @@ class TestTaskPRReviewAgentRole:
         assert "get_pr_feedback" in tool_names
         assert "merge_pr_and_finalise" in tool_names
 
+    def test_get_tools_includes_run_implementation_step_agent(self, role):
+        """Test that PR review role can resume implementation step sub-agents with follow-up feedback."""
+        tools = role.get_tools()
+        tool_names = [tool.name for tool in tools]
+
+        assert "run_implementation_step_agent" in tool_names
+
+    def test_allowed_builtin_tools_includes_edit_write(self, role):
+        """Test that the role has direct Edit/Write access for changes that don't map to a step."""
+        assert "Edit" in role.allowed_builtin_tools
+        assert "Write" in role.allowed_builtin_tools
+
     def test_get_tools_total_count(self, role):
         """Test the total number of tools returned."""
         tools = role.get_tools()
         # 4 common (list_tasks, view_task_details, create_task, investigate_codebase)
         # + 2 codebase tools (view_codebase_details, update_codebase)
         # + inspect_conversation
-        # + 5 PR-specific (get_pr_status, get_pr_feedback, code_structure_search, directory_tree, merge_pr_and_finalise)
-        assert len(tools) == 12
+        # + 6 PR-specific (get_pr_status, get_pr_feedback, code_structure_search, directory_tree,
+        #   run_implementation_step_agent, merge_pr_and_finalise)
+        assert len(tools) == 13
 
     def test_system_prompt_content(self, role):
         """Test role has appropriate system prompt."""
