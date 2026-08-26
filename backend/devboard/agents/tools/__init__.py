@@ -18,7 +18,12 @@ from .document_editing import (
     create_document_edit_tool,
     create_set_document_content_tool,
 )
-from .github_tools import create_get_pr_feedback_tool, create_get_pr_status_tool, create_github_pr_tool
+from .github_tools import (
+    create_get_ci_failure_log_tool,
+    create_get_pr_feedback_tool,
+    create_get_pr_status_tool,
+    create_github_pr_tool,
+)
 from .project_tools import (
     create_complete_initiative_tool,
     create_complete_project_tool,
@@ -61,6 +66,7 @@ __all__ = [
     "create_create_task_tool",
     "create_edit_own_task_tool",
     "create_edit_task_tool",
+    "create_get_ci_failure_log_tool",
     "create_get_pr_feedback_tool",
     "create_get_pr_status_tool",
     "create_inspect_conversation_tool",

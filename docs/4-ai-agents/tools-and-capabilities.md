@@ -58,6 +58,8 @@ Enables agents to generate rich visualizations like dashboards, charts, styled t
 
 **get_pr_feedback**: Fetch all PR reviews and code comments. No approval (read-only). No params. Returns comprehensive feedback including reviews with their associated code comment threads and standalone comments. Used by: TaskPRReviewRole
 
+**get_ci_failure_log**: Fetch the full log output of a failed GitHub Actions CI job. No approval (read-only). Params: `check_run_id` (the check's id, read from a failed check in `get_pr_status`). Returns the job's log (all steps concatenated), truncated to the last 300 lines with a marker when truncated. Only supports GitHub Actions-backed checks (`check_run_id` present) — legacy commit statuses from external CI providers are out of scope. Used by: TaskPRReviewRole
+
 ### Codebase Management
 
 **view_codebase_details**: View full configuration details of a codebase. No approval (read-only). Params: `codebase_name` (required). Returns JSON with all fields: `id`, `name`, `description`, `repository_url`, `local_path`, `default_branch`, `merge_method`, `branch_handling`, `max_worktrees`, `setup_command`, `developer_context`. Used by: ProjectQARole, TaskPlanningRole, TaskImplementationRole, TaskPRReviewRole

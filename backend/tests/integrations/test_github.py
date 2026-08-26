@@ -1324,3 +1324,65 @@ class TestResolveApiToken:
             with patch("devboard.integrations.github.Github"):
                 integration = GitHubIntegration(config)
         assert integration._token == "gho_from_gh"
+
+
+class TestGetJobLog:
+    """Tests for GitHubIntegration.get_job_log()."""
+
+    @pytest.fixture
+    def github_integration(self) -> GitHubIntegration:
+        config = GitHubIntegrationConfig(api_token="ghp_test_token", base_url="https://api.github.com")
+        with patch("devboard.integrations.github.Github"):
+            return GitHubIntegration(config)
+
+    @pytest.mark.asyncio
+    async def test_returns_full_log_when_short(self, github_integration: GitHubIntegration):
+        log_text = "\n".join(f"line {i}" for i in range(10))
+        mock_response = Mock(status_code=200, text=log_text)
+
+        with patch("devboard.integrations.github.httpx.AsyncClient") as MockClient:
+            mock_client = AsyncMock()
+            mock_client.get.return_value = mock_response
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            result = await github_integration.get_job_log("owner", "repo", 123)
+
+        assert result == log_text
+        mock_client.get.assert_called_once()
+        call_args = mock_client.get.call_args
+        assert call_args[0][0] == "https://api.github.com/repos/owner/repo/actions/jobs/123/logs"
+        assert call_args[1]["headers"]["Authorization"] == "Bearer ghp_test_token"
+        assert call_args[1]["follow_redirects"] is True
+
+    @pytest.mark.asyncio
+    async def test_truncates_long_log(self, github_integration: GitHubIntegration):
+        lines = [f"line {i}" for i in range(500)]
+        log_text = "\n".join(lines)
+        mock_response = Mock(status_code=200, text=log_text)
+
+        with patch("devboard.integrations.github.httpx.AsyncClient") as MockClient:
+            mock_client = AsyncMock()
+            mock_client.get.return_value = mock_response
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            result = await github_integration.get_job_log("owner", "repo", 123)
+
+        assert result.startswith("[showing last 300 of 500 lines]\n\n")
+        assert "line 200" in result
+        assert "line 199" not in result
+        assert result.endswith("line 499")
+
+    @pytest.mark.asyncio
+    async def test_raises_resource_not_found_on_expired_log(self, github_integration: GitHubIntegration):
+        mock_response = Mock(status_code=404, text="Not Found")
+
+        with patch("devboard.integrations.github.httpx.AsyncClient") as MockClient:
+            mock_client = AsyncMock()
+            mock_client.get.return_value = mock_response
+            MockClient.return_value.__aenter__ = AsyncMock(return_value=mock_client)
+            MockClient.return_value.__aexit__ = AsyncMock(return_value=False)
+
+            with pytest.raises(ResourceNotFoundError, match="expired"):
+                await github_integration.get_job_log("owner", "repo", 123)

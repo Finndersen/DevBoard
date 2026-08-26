@@ -6,7 +6,11 @@ from unittest.mock import AsyncMock, Mock, patch
 import pytest
 from pydantic_ai import ModelRetry
 
-from devboard.agents.tools.github_tools import create_get_pr_status_tool, create_github_pr_tool
+from devboard.agents.tools.github_tools import (
+    create_get_ci_failure_log_tool,
+    create_get_pr_status_tool,
+    create_github_pr_tool,
+)
 from devboard.db.models.task import Task
 from devboard.integrations.github import GitHubIntegration, GitHubRepository, PullRequest
 from devboard.integrations.types import BranchComparison
@@ -201,3 +205,74 @@ class TestGetPRStatusTool:
             await tool.function()
 
         assert "Failed to fetch PR status" in str(exc_info.value)
+
+
+class TestGetCIFailureLogTool:
+    """Tests for the get_ci_failure_log tool created by create_get_ci_failure_log_tool."""
+
+    @pytest.mark.asyncio
+    async def test_returns_job_log_for_valid_check_run(self):
+        """Returns the job log for a valid check_run_id."""
+        task = Mock(spec=Task)
+        task.github_pr_number = 42
+        task.codebase = Mock()
+        task.codebase.repository_url = "https://github.com/owner/repo"
+
+        github_integration = Mock(spec=GitHubIntegration)
+        github_integration.parse_repo_url = Mock(return_value=("owner", "repo"))
+        github_integration.get_job_log = AsyncMock(return_value="line 1\nline 2\nerror: build failed")
+
+        tool = create_get_ci_failure_log_tool(task, github_integration)
+        result = await tool.function(check_run_id=999)
+
+        assert "error: build failed" in result
+        github_integration.get_job_log.assert_awaited_once_with("owner", "repo", 999)
+
+    @pytest.mark.asyncio
+    async def test_raises_model_retry_when_no_pr_number(self):
+        """Raises ModelRetry when task has no github_pr_number."""
+        task = Mock(spec=Task)
+        task.github_pr_number = None
+        task.codebase = Mock()
+        task.codebase.repository_url = "https://github.com/owner/repo"
+
+        github_integration = Mock(spec=GitHubIntegration)
+
+        tool = create_get_ci_failure_log_tool(task, github_integration)
+
+        with pytest.raises(ModelRetry):
+            await tool.function(check_run_id=999)
+
+    @pytest.mark.asyncio
+    async def test_raises_model_retry_when_no_repository_url(self):
+        """Raises ModelRetry when task codebase has no repository_url."""
+        task = Mock(spec=Task)
+        task.github_pr_number = 42
+        task.codebase = Mock()
+        task.codebase.repository_url = None
+
+        github_integration = Mock(spec=GitHubIntegration)
+
+        tool = create_get_ci_failure_log_tool(task, github_integration)
+
+        with pytest.raises(ModelRetry):
+            await tool.function(check_run_id=999)
+
+    @pytest.mark.asyncio
+    async def test_raises_model_retry_on_api_error(self):
+        """Raises ModelRetry with a useful message when the log fetch fails."""
+        task = Mock(spec=Task)
+        task.github_pr_number = 42
+        task.codebase = Mock()
+        task.codebase.repository_url = "https://github.com/owner/repo"
+
+        github_integration = Mock(spec=GitHubIntegration)
+        github_integration.parse_repo_url = Mock(return_value=("owner", "repo"))
+        github_integration.get_job_log = AsyncMock(side_effect=Exception("log expired"))
+
+        tool = create_get_ci_failure_log_tool(task, github_integration)
+
+        with pytest.raises(ModelRetry) as exc_info:
+            await tool.function(check_run_id=999)
+
+        assert "Failed to fetch CI job log" in str(exc_info.value)

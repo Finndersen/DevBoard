@@ -899,3 +899,55 @@ class GitHubIntegration(BaseIntegration):
             search_query += f" repo:{owner}/{repo}"
 
         return await _github_api_call(lambda: list(self.client.search_issues(search_query)), label="search_issues")
+
+    async def get_job_log(self, owner: str, repo: str, job_id: int) -> str:
+        """Fetch the full log output of a GitHub Actions job, truncated to the last 300 lines.
+
+        Calls the REST endpoint directly (rather than PyGithub) since the installed PyGithub
+        version has no `Repository.get_workflow_job(id)`, and `WorkflowJob.logs_url()` only
+        resolves the redirect header without fetching the body.
+
+        Args:
+            owner: Repository owner
+            repo: Repository name
+            job_id: The GitHub Actions job (check run) id
+
+        Returns:
+            The last 300 lines of the job's log, prefixed with a truncation marker if truncated.
+
+        Raises:
+            ResourceNotFoundError: If the job or its logs are not found (e.g. logs have expired)
+            IntegrationError: For other GitHub errors
+        """
+        config = cast(GitHubIntegrationConfig, self.config)
+        base_url = config.base_url.rstrip("/")
+        url = f"{base_url}/repos/{owner}/{repo}/actions/jobs/{job_id}/logs"
+
+        try:
+            async with httpx.AsyncClient() as client:
+                response = await client.get(
+                    url,
+                    headers={"Authorization": f"Bearer {self._token}"},
+                    follow_redirects=True,
+                    timeout=30.0,
+                )
+        except httpx.HTTPError as e:
+            raise IntegrationError(f"GitHub error fetching job log: {e}") from e
+
+        if response.status_code == 404:
+            raise ResourceNotFoundError(
+                f"Job log not found for job {job_id} in {owner}/{repo}. "
+                "GitHub Actions logs may have expired or the job id may be incorrect."
+            )
+        if response.status_code >= 400:
+            raise IntegrationError(
+                f"GitHub error fetching job log for job {job_id} in {owner}/{repo}: "
+                f"{response.status_code} {response.text}"
+            )
+
+        lines = response.text.splitlines()
+        if len(lines) <= 300:
+            return response.text
+
+        tail = lines[-300:]
+        return f"[showing last 300 of {len(lines)} lines]\n\n" + "\n".join(tail)

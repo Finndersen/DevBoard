@@ -142,8 +142,9 @@ class TestTaskPRReviewAgentRole:
         # 4 common (list_tasks, view_task_details, create_task, investigate_codebase)
         # + 2 codebase tools (view_codebase_details, update_codebase)
         # + inspect_conversation
-        # + 5 PR-specific (get_pr_status, get_pr_feedback, code_structure_search, directory_tree, merge_pr_and_finalise)
-        assert len(tools) == 12
+        # + 6 PR-specific (get_pr_status, get_pr_feedback, get_ci_failure_log, code_structure_search,
+        #   directory_tree, merge_pr_and_finalise)
+        assert len(tools) == 13
 
     def test_system_prompt_content(self, role):
         """Test role has appropriate system prompt."""
