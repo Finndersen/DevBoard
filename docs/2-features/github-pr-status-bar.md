@@ -77,6 +77,7 @@ When a task is in `PR_OPEN` state, the **TaskPRReviewRole** agent is available i
 
 - **`get_pr_status`** — Checks the current PR state, CI check results (pass/fail/pending), review decision, and merge readiness. Use this to assess whether a PR is ready to merge before taking action.
 - **`get_pr_feedback`** — Fetches all review comments and code-level feedback from GitHub reviewers, including inline comments tied to specific lines of code.
+- **`get_ci_failure_log`** — Fetches the full log output (last 300 lines) of a failed GitHub Actions job, given the `check_run_id` of a failed check from `get_pr_status`. Used to diagnose why CI failed. Only supports GitHub Actions-backed checks, not legacy commit statuses from external CI providers.
 - **`merge_pr_and_finalise`** — Merges the PR on GitHub and transitions the task to `MERGED` state, completing the PR workflow.
 - **Codebase tools** — `code_structure_search` and `directory_tree` for exploring the codebase, plus Claude Code's built-in Read, Grep, Glob, Bash, Edit, and Write tools for making changes.
 

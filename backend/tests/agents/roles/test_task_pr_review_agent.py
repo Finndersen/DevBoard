@@ -162,6 +162,7 @@ class TestTaskPRReviewAgentRole:
 
         assert "get_pr_status" in tool_names
         assert "get_pr_feedback" in tool_names
+        assert "get_ci_failure_log" in tool_names
         assert "merge_pr_and_finalise" in tool_names
 
     def test_get_tools_includes_run_implementation_step_agent(self, role):
@@ -182,9 +183,9 @@ class TestTaskPRReviewAgentRole:
         # 4 common (list_tasks, view_task_details, create_task, investigate_codebase)
         # + 2 codebase tools (view_codebase_details, update_codebase)
         # + inspect_conversation
-        # + 6 PR-specific (get_pr_status, get_pr_feedback, code_structure_search, directory_tree,
-        #   run_implementation_step_agent, merge_pr_and_finalise)
-        assert len(tools) == 13
+        # + 7 PR-specific (get_pr_status, get_pr_feedback, get_ci_failure_log, code_structure_search,
+        #   directory_tree, run_implementation_step_agent, merge_pr_and_finalise)
+        assert len(tools) == 14
 
     def test_system_prompt_content(self, role):
         """Test role has appropriate system prompt."""

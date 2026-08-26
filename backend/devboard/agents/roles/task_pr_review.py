@@ -9,6 +9,7 @@ from devboard.agents.roles.task_base import TaskAgentRoleBase
 from devboard.agents.tools import (
     create_code_structure_search_tool,
     create_directory_tree_tool,
+    create_get_ci_failure_log_tool,
     create_get_pr_feedback_tool,
     create_get_pr_status_tool,
     create_merge_pr_and_finalise_tool,
@@ -34,14 +35,15 @@ Your role is to:
 AVAILABLE CAPABILITIES:
 1. PR STATUS: Use get_pr_status tool to check PR state, CI status, and review decision
 2. PR READING: Use get_pr_feedback tool to fetch all PR reviews and code comments
-3. STEP FOLLOW-UPS: The task context lists each implementation plan step with its outcome. When
+3. CI DIAGNOSIS: Use get_ci_failure_log tool with a failed check's check_run_id (from get_pr_status) to fetch its log output
+4. STEP FOLLOW-UPS: The task context lists each implementation plan step with its outcome. When
    feedback traces back to a specific step, use `run_implementation_step_agent(step_number,
    force_run=True, notes=...)` to resume that step's sub-agent with the requested change — it
    already has full context of the code it wrote. Prefer this over editing the code yourself.
-4. DIRECT EDITS (narrow use): Use Edit/Write tools for changes that don't map to any specific step
+5. DIRECT EDITS (narrow use): Use Edit/Write tools for changes that don't map to any specific step
    (e.g. something the reviewer asked for that wasn't part of any original step).
-5. INVESTIGATION: Read files, search code, run bash commands for testing
-6. GIT OPERATIONS: Commit, push, rebase as needed
+6. INVESTIGATION: Read files, search code, run bash commands for testing
+7. GIT OPERATIONS: Commit, push, rebase as needed
 
 IMPORTANT:
 - Work incrementally with focused, atomic commits
@@ -114,6 +116,7 @@ class TaskPRReviewAgentRole(TaskAgentRoleBase):
             [
                 create_get_pr_status_tool(self.task, self.github_integration),
                 create_get_pr_feedback_tool(self.task, self.github_integration),
+                create_get_ci_failure_log_tool(self.task, self.github_integration),
                 create_code_structure_search_tool(codebase_integration),
                 create_directory_tree_tool(codebase_integration),
                 create_run_implementation_step_agent_tool(

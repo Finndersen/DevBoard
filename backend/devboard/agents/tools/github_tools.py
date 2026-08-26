@@ -331,3 +331,46 @@ def create_get_pr_status_tool(task: Task, github_integration: GitHubIntegration)
         return format_pr_status_from_graphql(status)
 
     return Tool(function=get_pr_status, name="get_pr_status")  # ty:ignore[invalid-argument-type, invalid-return-type]
+
+
+def create_get_ci_failure_log_tool(task: Task, github_integration: GitHubIntegration) -> Tool:
+    """Create a tool for fetching the full log output of a failed CI job.
+
+    Companion to get_pr_status: the agent is expected to have already called get_pr_status
+    and read the check_run_id off a failed check before calling this tool.
+
+    Args:
+        task: Task instance with github_pr_number and codebase.repository_url set
+        github_integration: GitHub integration for API calls
+    """
+
+    async def get_ci_failure_log(check_run_id: int) -> str:
+        """Fetch the full log output of a failed GitHub Actions CI job.
+
+        Call get_pr_status first to find a failed check's check_run_id, then pass it here
+        to retrieve the job's log output for diagnosing the failure. Only GitHub Actions-backed
+        checks (those with a check_run_id) are supported - legacy commit statuses from external
+        CI providers are not.
+
+        Args:
+            check_run_id: The GitHub Actions job/check run id from a failed check in get_pr_status.
+
+        Returns:
+            The job's log output, truncated to the last 300 lines if longer.
+
+        Raises:
+            ModelRetry: If prerequisites are missing or the log fetch fails.
+        """
+        if not task.github_pr_number or not task.codebase.repository_url:
+            raise ModelRetry("Task does not have PR number or repository URL configured.")
+
+        try:
+            owner, repo = github_integration.parse_repo_url(task.codebase.repository_url)
+            return await github_integration.get_job_log(owner, repo, check_run_id)
+        except Exception as e:
+            raise ModelRetry(f"Failed to fetch CI job log: {e}") from e
+
+    return Tool(
+        function=get_ci_failure_log,  # ty:ignore[invalid-argument-type]
+        name="get_ci_failure_log",
+    )  # ty:ignore[invalid-return-type]
