@@ -6,6 +6,7 @@ from devboard.db.models.task import Task
 from devboard.integrations.git import GitRepoIntegration, parse_remote_branch
 from devboard.integrations.github import (
     CommentThread,
+    GeneralComment,
     GitHubIntegration,
     PullRequest,
     ReviewComment,
@@ -161,6 +162,11 @@ def _format_thread(thread: CommentThread, indent: str = "") -> str:
     return "\n".join(lines)
 
 
+def _format_general_comment(comment: GeneralComment) -> str:
+    """Format a single general (non-review) conversation comment for markdown output."""
+    return f"**{comment.author}**:\n{comment.body}"
+
+
 def _format_review(review: ReviewWithComments) -> str:
     """Format a review with its comment threads for markdown output."""
     lines = [
@@ -196,12 +202,13 @@ def create_get_pr_feedback_tool(task: Task, github_integration: GitHubIntegratio
     """
 
     async def get_pr_feedback() -> str:
-        """Fetch all PR feedback including reviews and code comments.
+        """Fetch all PR feedback including reviews, code comments, and general comments.
 
         Returns a comprehensive view of all PR feedback:
         - Reviews with their state (APPROVED, CHANGES_REQUESTED, etc.)
         - Code comments associated with each review, grouped into threads
         - Standalone code comments not part of any formal review
+        - General conversation comments not attached to a review or diff line
 
         Comments are organized into threads showing the original comment
         and all replies. Use this to understand all reviewer feedback
@@ -219,7 +226,7 @@ def create_get_pr_feedback_tool(task: Task, github_integration: GitHubIntegratio
         except Exception as e:
             return f"Error fetching PR feedback: {e}"
 
-        if not feedback.reviews and not feedback.standalone_threads:
+        if not feedback.reviews and not feedback.standalone_threads and not feedback.general_comments:
             return "No reviews or comments found for this PR."
 
         sections = []
@@ -241,6 +248,15 @@ def create_get_pr_feedback_tool(task: Task, github_integration: GitHubIntegratio
                 sections.append("")
                 sections.append(_format_thread(thread, ""))
                 sections.append("")
+
+        # Format general conversation comments
+        if feedback.general_comments:
+            sections.append("\n# General Comments")
+            sections.append("(Comments posted on the Conversation tab, not attached to a review or code line)")
+
+            for comment in feedback.general_comments:
+                sections.append("")
+                sections.append(_format_general_comment(comment))
 
         return "\n".join(sections)
 
@@ -265,7 +281,19 @@ def format_pr_status_from_graphql(status: PullRequest) -> str:
     else:
         lines.append("**CI Status:** No CI checks configured")
 
-    lines.append(f"**Review comments:** {status.comment_count} (use get_pr_feedback to read full details)")
+    failed_checks = [c for c in status.ci_checks if c.state in ("failure", "error")]
+    if failed_checks:
+        lines.append("\n**Failed Checks:**")
+        for check in failed_checks:
+            lines.append(f"- `{check.context}` ({check.state})")
+            if check.description:
+                lines.append(f"  - {check.description}")
+            if check.check_run_id is not None:
+                lines.append(f"  - Check run ID: {check.check_run_id}")
+            if check.details_url:
+                lines.append(f"  - Details: {check.details_url}")
+
+    lines.append(f"\n**Comments:** {status.comment_count} (use get_pr_feedback to read full details)")
 
     return "\n".join(lines)
 

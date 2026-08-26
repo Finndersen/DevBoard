@@ -8,7 +8,7 @@ from pydantic_ai import ModelRetry
 
 from devboard.agents.tools.github_tools import create_get_pr_status_tool, create_github_pr_tool
 from devboard.db.models.task import Task
-from devboard.integrations.github import GitHubIntegration, GitHubRepository, PullRequest
+from devboard.integrations.github import CICheck, GitHubIntegration, GitHubRepository, PullRequest
 from devboard.integrations.types import BranchComparison
 from devboard.services.task_service import TaskService
 
@@ -152,6 +152,51 @@ class TestGetPRStatusTool:
         assert "SUCCESS" in result
         assert "3" in result
         assert "get_pr_feedback" in result
+
+    @pytest.mark.asyncio
+    async def test_includes_failed_check_details_with_identifiers(self):
+        """Failed CI checks are listed with their identifiers for retrieving full logs later."""
+        task = Mock(spec=Task)
+        task.github_pr_number = 42
+        task.codebase = Mock()
+        task.codebase.repository_url = "https://github.com/owner/repo"
+
+        github_integration = Mock(spec=GitHubIntegration)
+        github_integration.parse_repo_url = Mock(return_value=("owner", "repo"))
+        github_integration.get_pull_request_status = AsyncMock(
+            return_value=PullRequest(
+                number=42,
+                title="Fix bug",
+                html_url="https://github.com/owner/repo/pull/42",
+                mergeable_state="BLOCKED",
+                repo_full_name="owner/repo",
+                updated_at=datetime(2024, 1, 1),
+                review_decision=None,
+                ci_status="FAILURE",
+                comment_count=0,
+                state="OPEN",
+                ci_checks=[
+                    CICheck(
+                        context="build",
+                        state="failure",
+                        description="Process completed with exit code 1.",
+                        check_run_id=98765,
+                        details_url="https://github.com/owner/repo/runs/98765",
+                    ),
+                    CICheck(context="lint", state="success", description="All checks passed"),
+                ],
+            )
+        )
+
+        tool = create_get_pr_status_tool(task, github_integration)
+        result = await tool.function()
+
+        assert "**Failed Checks:**" in result
+        assert "`build` (failure)" in result
+        assert "Process completed with exit code 1." in result
+        assert "Check run ID: 98765" in result
+        assert "https://github.com/owner/repo/runs/98765" in result
+        assert "lint" not in result
 
     @pytest.mark.asyncio
     async def test_raises_model_retry_when_no_pr_number(self):

@@ -10,6 +10,7 @@ from devboard.agents.tools import create_get_pr_feedback_tool
 from devboard.db.models import Task
 from devboard.integrations.github import (
     CommentThread,
+    GeneralComment,
     GitHubIntegration,
     GitHubPR,
     GitHubRepository,
@@ -70,6 +71,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[],
             standalone_threads=[],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -92,6 +94,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[review],
             standalone_threads=[],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -117,6 +120,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[review],
             standalone_threads=[],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -141,6 +145,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[review],
             standalone_threads=[],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -197,6 +202,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[review],
             standalone_threads=[],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -239,6 +245,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[],
             standalone_threads=[standalone_thread],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -266,6 +273,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[],
             standalone_threads=[thread],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -309,6 +317,7 @@ class TestCreateGetPrFeedbackTool:
         mock_github_pr.get_feedback.return_value = PRFeedback(
             reviews=[review1, review2],
             standalone_threads=[standalone_thread],
+            general_comments=[],
         )
 
         tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
@@ -326,6 +335,29 @@ class TestCreateGetPrFeedbackTool:
 
         # Check standalone comment is present
         assert "Interesting approach!" in result
+
+    @pytest.mark.asyncio
+    async def test_general_comments_formatting(self, mock_task, mock_github_integration, mock_github_pr):
+        """General conversation comments (not tied to a review or diff line) shown in their own section."""
+        general_comment = GeneralComment(
+            id=500,
+            author="collaborator",
+            body="Overall this looks great, thanks for the quick turnaround!",
+            created_at=datetime(2024, 1, 21, 9, 0, 0),
+        )
+        mock_github_pr.get_feedback.return_value = PRFeedback(
+            reviews=[],
+            standalone_threads=[],
+            general_comments=[general_comment],
+        )
+
+        tool = create_get_pr_feedback_tool(mock_task, mock_github_integration)
+        result = await tool.function()
+
+        assert "# General Comments" in result
+        assert "(Comments posted on the Conversation tab, not attached to a review or code line)" in result
+        assert "**collaborator**:" in result
+        assert "Overall this looks great, thanks for the quick turnaround!" in result
 
     @pytest.mark.asyncio
     async def test_github_api_error(self, mock_task, mock_github_integration):

@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from github import UnknownObjectException
+from github.IssueComment import IssueComment
 from github.PullRequestComment import PullRequestComment
 from github.PullRequestReview import PullRequestReview
 
@@ -15,6 +16,7 @@ from devboard.integrations.github import (
     PR_CACHE_MAX_AGE,
     CICheck,
     CommentThread,
+    GeneralComment,
     GitHubIntegration,
     GitHubPR,
     GitHubRepository,
@@ -92,7 +94,24 @@ def create_mock_pr(pr_number: int = 123) -> Mock:
     pr.head.sha = "abc123"
     pr.get_reviews = Mock(return_value=[])
     pr.get_review_comments = Mock(return_value=[])
+    pr.get_issue_comments = Mock(return_value=[])
     return pr
+
+
+def create_mock_issue_comment(
+    comment_id: int,
+    author: str,
+    body: str,
+    created_at: datetime | None = None,
+) -> Mock:
+    """Create a mock IssueComment object."""
+    comment = Mock(spec=IssueComment)
+    comment.id = comment_id
+    comment.user = Mock()
+    comment.user.login = author
+    comment.body = body
+    comment.created_at = created_at or datetime(2024, 1, 1, 12, 0, 0)
+    return comment
 
 
 @pytest.fixture
@@ -178,9 +197,51 @@ class TestGitHubPRGetFeedback:
         github_pr = GitHubPR(mock_pr, mock_github_repo)
         result = await github_pr.get_feedback()
 
-        assert result == PRFeedback(reviews=[], standalone_threads=[])
+        assert result == PRFeedback(reviews=[], standalone_threads=[], general_comments=[])
         assert len(result.reviews) == 0
         assert len(result.standalone_threads) == 0
+        assert len(result.general_comments) == 0
+
+    @pytest.mark.asyncio
+    async def test_general_comments(self, mock_pr: Mock, mock_github_repo: GitHubRepository):
+        """Test general conversation comments (not attached to a review or diff line) are fetched."""
+        general_comment = create_mock_issue_comment(
+            comment_id=3001,
+            author="collaborator",
+            body="Overall this looks great, thanks for the quick turnaround!",
+            created_at=datetime(2024, 1, 21, 9, 0, 0),
+        )
+
+        mock_pr.get_reviews.return_value = []
+        mock_pr.get_review_comments.return_value = []
+        mock_pr.get_issue_comments.return_value = [general_comment]
+
+        github_pr = GitHubPR(mock_pr, mock_github_repo)
+        result = await github_pr.get_feedback()
+
+        assert len(result.reviews) == 0
+        assert len(result.standalone_threads) == 0
+        assert result.general_comments == [
+            GeneralComment(
+                id=3001,
+                author="collaborator",
+                body="Overall this looks great, thanks for the quick turnaround!",
+                created_at=datetime(2024, 1, 21, 9, 0, 0),
+            )
+        ]
+
+    @pytest.mark.asyncio
+    async def test_general_comment_with_null_user(self, mock_pr: Mock, mock_github_repo: GitHubRepository):
+        """Test general comment with null user defaults author to 'Unknown'."""
+        general_comment = create_mock_issue_comment(comment_id=3002, author="ghost", body="Comment")
+        general_comment.user = None
+
+        mock_pr.get_issue_comments.return_value = [general_comment]
+
+        github_pr = GitHubPR(mock_pr, mock_github_repo)
+        result = await github_pr.get_feedback()
+
+        assert result.general_comments[0].author == "Unknown"
 
     @pytest.mark.asyncio
     async def test_review_without_comments(self, mock_pr: Mock, mock_github_repo: GitHubRepository):
@@ -1087,6 +1148,51 @@ class TestExtractCiChecks:
         checks = _extract_ci_checks(node)
         assert checks[0].state == "failure"
         assert checks[0].description == "Required workflow did not pass"
+
+    def test_check_run_includes_identifiers_for_log_retrieval(self):
+        node = self._node_with_contexts(
+            [
+                {
+                    "__typename": "CheckRun",
+                    "name": "build",
+                    "conclusion": "FAILURE",
+                    "status": "COMPLETED",
+                    "title": "Process completed with exit code 1.",
+                    "databaseId": 98765,
+                    "detailsUrl": "https://github.com/owner/repo/runs/98765",
+                }
+            ]
+        )
+        assert _extract_ci_checks(node) == [
+            CICheck(
+                context="build",
+                state="failure",
+                description="Process completed with exit code 1.",
+                check_run_id=98765,
+                details_url="https://github.com/owner/repo/runs/98765",
+            )
+        ]
+
+    def test_status_context_includes_target_url(self):
+        node = self._node_with_contexts(
+            [
+                {
+                    "__typename": "StatusContext",
+                    "context": "ci/circleci: build",
+                    "state": "FAILURE",
+                    "description": "Failed",
+                    "targetUrl": "https://circleci.com/gh/owner/repo/123",
+                }
+            ]
+        )
+        assert _extract_ci_checks(node) == [
+            CICheck(
+                context="ci/circleci: build",
+                state="failure",
+                description="Failed",
+                details_url="https://circleci.com/gh/owner/repo/123",
+            )
+        ]
 
     def test_check_run_cancelled_maps_to_error(self):
         node = self._node_with_contexts(

@@ -24,6 +24,7 @@ from github.Branch import Branch
 from github.Commit import Commit
 from github.CommitCombinedStatus import CommitCombinedStatus
 from github.Issue import Issue
+from github.IssueComment import IssueComment
 from github.PullRequest import PullRequest as GithubPullRequest
 from github.PullRequestComment import PullRequestComment
 from github.PullRequestReview import PullRequestReview
@@ -93,11 +94,21 @@ class PullRequestMergeResult:
 
 @dataclass
 class CICheck:
-    """Individual CI status check."""
+    """Individual CI status check.
+
+    check_run_id identifies a GitHub Actions-backed check (CheckRun) and doubles as the
+    Actions job id — it's what a future tool would need to call the
+    `GET /repos/{owner}/{repo}/actions/jobs/{job_id}/logs` endpoint for the full job log.
+    It's None for a legacy commit status (StatusContext), which has no Actions job behind it.
+    details_url links to the check's page on GitHub (Actions job page, or the external CI
+    provider's page for a legacy commit status).
+    """
 
     context: str
     state: CIState
     description: str | None
+    check_run_id: int | None = None
+    details_url: str | None = None
 
 
 @dataclass
@@ -148,11 +159,23 @@ class ReviewWithComments:
 
 
 @dataclass
+class GeneralComment:
+    """A general PR conversation comment, not attached to a review or a diff line."""
+
+    id: int
+    author: str
+    body: str
+    created_at: datetime | None
+
+
+@dataclass
 class PRFeedback:
-    """Complete PR feedback including reviews with comments and standalone comment threads."""
+    """Complete PR feedback including reviews with comments, standalone comment threads,
+    and general conversation comments."""
 
     reviews: list[ReviewWithComments]
     standalone_threads: list[CommentThread]
+    general_comments: list[GeneralComment]
 
 
 @dataclass
@@ -215,16 +238,24 @@ class GitHubPR:
     async def get_feedback(self) -> PRFeedback:
         """Get comprehensive PR feedback including reviews with associated comment threads.
 
-        Fetches both reviews and comments, then:
-        1. Associates comments with their parent reviews using pull_request_review_id
+        Fetches reviews, review (diff) comments, and general conversation comments, then:
+        1. Associates review comments with their parent reviews using pull_request_review_id
         2. Groups reply comments into threads using in_reply_to_id
-        3. Separates standalone comments (not associated with any review)
+        3. Separates standalone review comments (not associated with any review)
+
+        General conversation comments (posted on the Conversation tab, not attached to a
+        review or diff line) are fetched separately since GitHub exposes them via a distinct
+        issue-comments endpoint rather than the review-comments endpoint.
 
         Returns:
-            PRFeedback containing reviews with their comment threads and standalone threads
+            PRFeedback containing reviews with their comment threads, standalone threads,
+            and general comments
         """
         raw_reviews = await _github_api_call(lambda: list(self._pr.get_reviews()), label="get_reviews")
         raw_comments = await _github_api_call(lambda: list(self._pr.get_review_comments()), label="get_review_comments")
+        raw_issue_comments = await _github_api_call(
+            lambda: list(self._pr.get_issue_comments()), label="get_issue_comments"
+        )
 
         # Convert raw comments to ReviewComment dataclass
         def to_review_comment(c: PullRequestComment) -> ReviewComment:
@@ -307,9 +338,20 @@ class GitHubPR:
         standalone_comments = comments_by_review.get(None, [])
         standalone_threads = build_threads(standalone_comments)
 
+        def to_general_comment(c: IssueComment) -> GeneralComment:
+            return GeneralComment(
+                id=c.id,
+                author=c.user.login if c.user else "Unknown",
+                body=c.body or "",
+                created_at=c.created_at,
+            )
+
+        general_comments = [to_general_comment(c) for c in raw_issue_comments]
+
         return PRFeedback(
             reviews=reviews_with_comments,
             standalone_threads=standalone_threads,
+            general_comments=general_comments,
         )
 
     async def get_status(self) -> PRStatus:
@@ -563,6 +605,7 @@ def _extract_ci_checks(node: dict[str, Any]) -> list[CICheck]:
                     context=context["context"],
                     state=cast(CIState, context["state"].lower()),
                     description=context.get("description"),
+                    details_url=context.get("targetUrl"),
                 )
             )
         elif typename == "CheckRun":
@@ -571,6 +614,8 @@ def _extract_ci_checks(node: dict[str, Any]) -> list[CICheck]:
                     context=context["name"],
                     state=_check_run_to_ci_state(context),
                     description=context.get("title"),
+                    check_run_id=context.get("databaseId"),
+                    details_url=context.get("detailsUrl"),
                 )
             )
     return checks
@@ -851,12 +896,15 @@ class GitHubIntegration(BaseIntegration):
                             context
                             state
                             description
+                            targetUrl
                           }
                           ... on CheckRun {
                             name
                             conclusion
                             status
                             title
+                            databaseId
+                            detailsUrl
                           }
                         }
                       }

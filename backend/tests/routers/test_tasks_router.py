@@ -958,7 +958,7 @@ class TestGetTaskPRFeedback:
             in_reply_to_id=None,
         )
         standalone_thread = CommentThread(original=standalone_comment, replies=[])
-        feedback = PRFeedback(reviews=[review], standalone_threads=[standalone_thread])
+        feedback = PRFeedback(reviews=[review], standalone_threads=[standalone_thread], general_comments=[])
 
         # Mock integration service chain
         mock_github_pr = AsyncMock()
